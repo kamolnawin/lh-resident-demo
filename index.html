@@ -1,0 +1,1900 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>L&H Resident App — Interactive Demo</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#1B3A5C;
+    --navy-dark:#102538;
+    --navy-light:#3A6294;
+    --gold:#D4A845;
+    --bg:#1A1A1A;
+    --panel:#252525;
+    --panel-2:#2F2F2F;
+    --line:#3A3A3A;
+    --white:#fff;
+    --gray-50:#F5F6F8;
+    --gray-100:#EEF0F3;
+    --gray-200:#E5E7EB;
+    --gray-300:#D1D5DB;
+    --gray-400:#9CA3AF;
+    --gray-500:#6B7280;
+    --gray-700:#374151;
+    --text:#1A1A1A;
+    --green:#10B981;
+    --orange:#F59E0B;
+    --red:#EF4444;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:'IBM Plex Sans Thai','Sukhumvit Set',system-ui,sans-serif;
+    background:radial-gradient(circle at 20% 20%,#2A2A2A,#0F0F0F);
+    color:var(--white);
+    overflow:hidden;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+
+  /* ------------------ LAYOUT ------------------ */
+  .stage{
+    position:fixed;inset:0;
+    display:flex;
+  }
+  /* Side panel */
+  .sidebar{
+    width:280px;
+    background:var(--panel);
+    border-right:1px solid var(--line);
+    display:flex;flex-direction:column;
+    overflow:hidden;
+    transition:margin-left .25s ease;
+  }
+  .sidebar.hidden{margin-left:-280px}
+  .side-head{
+    padding:18px 20px;border-bottom:1px solid var(--line);
+  }
+  .side-head h1{font-size:14px;font-weight:700;letter-spacing:.5px}
+  .side-head p{font-size:11px;color:var(--gray-400);margin-top:4px}
+  .side-list{flex:1;overflow-y:auto;padding:10px 0;scrollbar-width:thin;scrollbar-color:#444 #1a1a1a}
+  .side-list::-webkit-scrollbar{width:6px}
+  .side-list::-webkit-scrollbar-thumb{background:#444;border-radius:3px}
+  .side-group{padding:14px 20px 6px}
+  .side-group h4{font-size:10px;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:1.5px}
+  .side-item{
+    display:flex;align-items:center;gap:10px;
+    padding:9px 20px;
+    cursor:pointer;
+    border-left:3px solid transparent;
+    transition:background .15s;
+    font-size:12px;
+  }
+  .side-item:hover{background:var(--panel-2)}
+  .side-item.active{
+    background:var(--panel-2);
+    border-left-color:var(--gold);
+    color:var(--gold);
+  }
+  .side-item .code{
+    font-family:monospace;font-size:10px;
+    color:var(--gray-500);min-width:30px;
+  }
+  .side-item.active .code{color:var(--gold)}
+  .side-foot{padding:14px 20px;border-top:1px solid var(--line);font-size:10px;color:var(--gray-500)}
+
+  /* Main stage */
+  .canvas{
+    flex:1;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    position:relative;
+    overflow:hidden;
+  }
+  .toolbar{
+    position:absolute;top:16px;left:16px;right:16px;
+    display:flex;justify-content:space-between;align-items:center;
+    z-index:10;
+  }
+  .toolbtn{
+    background:rgba(40,40,40,.85);backdrop-filter:blur(8px);
+    border:1px solid var(--line);
+    color:var(--white);
+    padding:8px 12px;border-radius:8px;
+    font-family:inherit;font-size:11px;cursor:pointer;
+    display:flex;align-items:center;gap:6px;
+  }
+  .toolbtn:hover{background:rgba(60,60,60,.9)}
+  .toolbtn .k{font-family:monospace;font-size:9px;background:#444;padding:2px 5px;border-radius:3px;color:var(--gray-300)}
+  .nav-arrows{display:flex;gap:8px}
+
+  /* Phone bezel */
+  .device{
+    width:380px;height:780px;
+    background:#0a0a0a;
+    border-radius:48px;
+    padding:14px;
+    box-shadow:
+      0 0 0 2px #1f1f1f,
+      0 20px 60px rgba(0,0,0,.6),
+      0 0 80px rgba(212,168,69,.05);
+    position:relative;
+  }
+  .device::before{
+    content:'';
+    position:absolute;top:24px;left:50%;transform:translateX(-50%);
+    width:96px;height:24px;background:#0a0a0a;border-radius:14px;z-index:5;
+  }
+  .device::after{
+    content:'';
+    position:absolute;bottom:8px;left:50%;transform:translateX(-50%);
+    width:120px;height:4px;background:#fff;opacity:.4;border-radius:2px;
+  }
+  .device-screen{
+    width:100%;height:100%;
+    border-radius:36px;
+    background:var(--white);
+    overflow:hidden;
+    position:relative;
+    color:var(--text);
+  }
+
+  /* Screen container — only active one visible */
+  .screen{
+    position:absolute;inset:0;
+    display:none;
+    flex-direction:column;
+    font-size:13px;
+  }
+  .screen.active{display:flex;animation:fade .2s}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+
+  /* Tap targets get a subtle hover */
+  [data-go],[data-back]{cursor:pointer;-webkit-tap-highlight-color:transparent}
+  [data-go]:hover,[data-back]:hover{filter:brightness(1.05)}
+  [data-go]:active,[data-back]:active{filter:brightness(.95);transform:scale(.98)}
+
+  /* Status bar */
+  .status-bar{
+    height:38px;
+    display:flex;justify-content:space-between;align-items:flex-end;
+    padding:0 24px 8px;
+    font-size:11px;font-weight:600;
+    flex-shrink:0;
+  }
+  .status-bar.dark{background:var(--navy);color:var(--white)}
+  .status-bar.light{background:var(--white);color:var(--text)}
+  .status-bar.transparent{background:transparent;color:var(--white)}
+
+  /* App header */
+  .app-header{
+    padding:10px 18px 14px;
+    display:flex;align-items:center;gap:12px;
+    flex-shrink:0;
+  }
+  .app-header.dark{background:var(--navy);color:var(--white)}
+  .app-header.light{background:var(--white);color:var(--text);border-bottom:1px solid var(--gray-200)}
+  .app-header .back{font-size:18px;width:28px;display:flex;cursor:pointer;padding:4px;margin-left:-4px}
+  .app-header .title{font-size:14px;font-weight:600;flex:1}
+  .app-header .right{font-size:12px;opacity:.9;cursor:pointer}
+
+  /* Body */
+  .body{flex:1;padding:16px 18px;overflow-y:auto;background:var(--white);scrollbar-width:none}
+  .body::-webkit-scrollbar{display:none}
+  .body.gray{background:var(--gray-50)}
+
+  /* Bottom nav */
+  .bnav{
+    height:64px;
+    background:var(--white);
+    border-top:1px solid var(--gray-200);
+    display:flex;justify-content:space-around;align-items:center;
+    padding-bottom:8px;
+    flex-shrink:0;
+  }
+  .bnav .tab{
+    display:flex;flex-direction:column;align-items:center;gap:3px;
+    font-size:10px;color:var(--gray-400);cursor:pointer;
+    padding:6px 12px;
+  }
+  .bnav .tab.active{color:var(--navy);font-weight:600}
+  .bnav .tab .ico{font-size:18px}
+
+  /* Components */
+  .btn{
+    display:block;width:100%;
+    padding:13px;
+    background:var(--navy);color:var(--white);
+    border:none;border-radius:10px;
+    font-size:13px;font-weight:600;
+    text-align:center;
+    margin-top:12px;
+    font-family:inherit;cursor:pointer;
+  }
+  .btn:active{transform:scale(.98)}
+  .btn.gold{background:var(--gold);color:var(--navy-dark)}
+  .btn.ghost{background:transparent;border:1.5px solid var(--navy);color:var(--navy)}
+  .btn.green{background:var(--green)}
+  .btn.red{background:transparent;color:var(--red);border:1.5px solid var(--red)}
+  .input{
+    display:block;width:100%;
+    padding:11px 13px;border:1.5px solid var(--gray-300);border-radius:10px;
+    font-size:13px;margin-top:6px;background:var(--white);font-family:inherit;
+    color:var(--text);
+  }
+  .input:focus{outline:none;border-color:var(--navy)}
+  .label{font-size:11px;color:var(--gray-500);margin-top:14px;display:block;font-weight:500}
+  .card{background:var(--white);border:1px solid var(--gray-200);border-radius:12px;padding:14px;margin-bottom:12px;cursor:pointer}
+  .card.flat{cursor:default}
+  .chip{display:inline-block;padding:4px 10px;background:var(--gray-100);color:var(--gray-700);border-radius:999px;font-size:10px;font-weight:500}
+  .chip.gold{background:#FEF3C7;color:#92400E}
+  .chip.green{background:#D1FAE5;color:#065F46}
+  .chip.red{background:#FEE2E2;color:#991B1B}
+  .chip.navy{background:var(--navy);color:#fff}
+  h2{font-size:16px;font-weight:700;color:var(--text);margin-bottom:6px}
+  h3{font-size:13px;font-weight:600;color:var(--text);margin-bottom:4px}
+  .sub{font-size:11px;color:var(--gray-500);line-height:1.55}
+  .row{display:flex;align-items:center;gap:10px}
+  .row.between{justify-content:space-between}
+  .divider{height:1px;background:var(--gray-200);margin:12px 0}
+
+  /* Logo */
+  .logo{
+    width:88px;height:88px;background:var(--navy);color:var(--gold);
+    display:flex;align-items:center;justify-content:center;
+    font-size:34px;font-weight:700;border-radius:22px;
+    box-shadow:0 10px 24px rgba(27,58,92,.35);
+  }
+  /* OTP */
+  .otp-box{
+    width:42px;height:48px;
+    border:1.5px solid var(--gray-300);border-radius:10px;
+    display:flex;align-items:center;justify-content:center;
+    font-size:20px;font-weight:700;
+  }
+  .otp-box.filled{border-color:var(--navy);color:var(--navy)}
+  /* Calendar */
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:12px}
+  .cal .d{padding:8px 0;border-radius:8px;color:var(--text);cursor:pointer}
+  .cal .d.dim{color:var(--gray-300);cursor:default}
+  .cal .d.sel{background:var(--navy);color:var(--white);font-weight:700}
+  .cal .d.dot::after{content:'';display:block;width:4px;height:4px;background:var(--gold);border-radius:50%;margin:2px auto 0}
+  .cal .h{padding:4px 0;color:var(--gray-500);font-weight:600;font-size:10px}
+  /* Timeslot */
+  .ts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .ts .slot{padding:11px;border:1.5px solid var(--gray-300);border-radius:10px;text-align:center;font-size:11px;cursor:pointer;font-weight:500}
+  .ts .slot.taken{background:var(--gray-100);color:var(--gray-400);text-decoration:line-through;cursor:not-allowed}
+  .ts .slot.sel{background:var(--navy);color:var(--white);border-color:var(--navy)}
+  /* Avatar */
+  .avatar{width:36px;height:36px;border-radius:50%;background:var(--gray-200);display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--gray-700);font-size:13px;flex-shrink:0}
+  .avatar.navy{background:var(--navy);color:var(--white)}
+  .avatar.gold{background:var(--gold);color:var(--navy-dark)}
+  .avatar.green{background:var(--green);color:#fff}
+  .avatar.red{background:#FEE2E2;color:#991B1B}
+  /* QR */
+  .qr{width:160px;height:160px;
+    background:
+      conic-gradient(from 0deg at 50% 50%,#000 0 25%,#fff 0 50%,#000 0 75%,#fff 0),
+      linear-gradient(45deg,#000 25%,transparent 25%,transparent 75%,#000 75%) 0 0/22px 22px,
+      linear-gradient(-45deg,#000 25%,transparent 25%,transparent 75%,#000 75%) 11px 11px/22px 22px,
+      #fff;
+    border:10px solid var(--white);box-shadow:0 0 0 1px var(--gray-200);margin:0 auto
+  }
+  /* Chat */
+  .bubble{padding:9px 13px;border-radius:16px;font-size:12px;max-width:78%;margin-bottom:8px;line-height:1.45}
+  .bubble.them{background:var(--gray-100);color:var(--text);align-self:flex-start;border-bottom-left-radius:4px}
+  .bubble.me{background:var(--navy);color:var(--white);align-self:flex-end;border-bottom-right-radius:4px}
+  .chat-feed{display:flex;flex-direction:column;height:100%}
+  .chat-msgs{flex:1;display:flex;flex-direction:column;padding:8px 0;overflow:hidden}
+  .chat-input{display:flex;gap:8px;padding-top:10px;border-top:1px solid var(--gray-200)}
+  .chat-input input{flex:1;border:1px solid var(--gray-300);border-radius:20px;padding:9px 14px;font-size:12px;font-family:inherit}
+  .chat-input button{background:var(--navy);color:#fff;border:none;border-radius:50%;width:36px;height:36px;cursor:pointer;font-size:14px}
+  /* Grid cards */
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .gcard{background:var(--white);border:1px solid var(--gray-200);border-radius:12px;overflow:hidden;cursor:pointer}
+  .gcard .img{height:80px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:28px}
+  .gcard .img.pool{background:linear-gradient(135deg,#5AB4E0,#1E5A8C)}
+  .gcard .img.fit{background:linear-gradient(135deg,#E0A45A,#8C5A1E)}
+  .gcard .img.cowork{background:linear-gradient(135deg,#94D4A0,#1E8C4A)}
+  .gcard .img.kid{background:linear-gradient(135deg,#E08CC0,#8C2E66)}
+  .gcard .img.bbq{background:linear-gradient(135deg,#D49494,#8C2E2E)}
+  .gcard .img.garden{background:linear-gradient(135deg,#A8D49C,#3E8C2E)}
+  .gcard .info{padding:10px}
+  .gcard .info h4{font-size:12px;font-weight:600;margin-bottom:2px}
+  .gcard .info p{font-size:10px;color:var(--gray-500)}
+  /* Event */
+  .event-card{border:1px solid var(--gray-200);border-radius:12px;overflow:hidden;margin-bottom:12px;background:#fff;cursor:pointer}
+  .event-card .banner{height:90px;background:linear-gradient(135deg,#D4A845,#8B6B1E);display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:700;text-align:center;padding:0 12px}
+  .event-card .banner.b2{background:linear-gradient(135deg,#1B3A5C,#3A7CA5)}
+  .event-card .banner.b3{background:linear-gradient(135deg,#E0577C,#8C1E47)}
+  .event-card .meta{padding:10px;display:flex;justify-content:space-between;align-items:center}
+  /* Vehicle */
+  .veh-card{background:linear-gradient(135deg,var(--navy),var(--navy-dark));color:#fff;padding:16px;border-radius:14px;margin-bottom:14px}
+  .plate{background:#fff;color:var(--navy);padding:8px 14px;border-radius:8px;font-weight:800;display:inline-block;letter-spacing:3px;font-size:16px;margin-top:8px;font-family:monospace}
+
+  /* Main dashboard */
+  .dash-hero{
+    background:linear-gradient(135deg,var(--navy),var(--navy-light));
+    color:#fff;padding:18px;border-radius:16px;margin-bottom:14px;
+  }
+  .quick-grid{
+    display:grid;grid-template-columns:repeat(4,1fr);gap:8px;
+    margin-bottom:16px;
+  }
+  .quick-item{
+    background:var(--white);border:1px solid var(--gray-200);border-radius:12px;
+    padding:12px 4px;text-align:center;cursor:pointer;
+    transition:transform .1s;
+  }
+  .quick-item:active{transform:scale(.95)}
+  .quick-item .qico{font-size:22px;margin-bottom:4px}
+  .quick-item .qlbl{font-size:9.5px;color:var(--gray-700);font-weight:500;line-height:1.3}
+
+  /* Demo home (launcher) */
+  .demo-home{
+    background:linear-gradient(180deg,var(--navy-dark),#000);
+    color:#fff;
+    height:100%;
+    padding:40px 24px;
+    overflow-y:auto;
+  }
+  .demo-home h1{font-size:24px;font-weight:700;margin-bottom:6px;color:var(--gold)}
+  .demo-home .sub{color:rgba(255,255,255,.65);font-size:12px;margin-bottom:24px}
+  .demo-section{
+    background:rgba(255,255,255,.04);
+    border:1px solid rgba(255,255,255,.08);
+    border-radius:14px;
+    padding:16px;
+    margin-bottom:14px;
+    cursor:pointer;
+    transition:background .15s;
+  }
+  .demo-section:active{background:rgba(255,255,255,.08)}
+  .demo-section h3{color:var(--gold);font-size:13px;margin-bottom:4px}
+  .demo-section p{color:rgba(255,255,255,.7);font-size:11px;line-height:1.5}
+  .demo-section .count{font-size:10px;color:var(--gold);margin-top:8px;font-weight:600}
+
+  /* Helper */
+  .skip-link{text-align:center;font-size:10px;color:var(--gray-400);margin-top:14px;cursor:pointer}
+  .skip-link:hover{color:var(--white)}
+
+  /* Mobile responsiveness */
+  @media (max-width:880px){
+    .sidebar{position:absolute;z-index:20;height:100%;box-shadow:0 0 40px rgba(0,0,0,.5)}
+    .sidebar.hidden{margin-left:-280px}
+  }
+  @media (max-width:480px){
+    .device{transform:scale(.85);transform-origin:center}
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="side-head">
+      <h1>L&H Resident Demo</h1>
+      <p>Interactive prototype · 29 หน้าจอ · Phase 1 + 2</p>
+    </div>
+    <div class="side-list" id="sideList"></div>
+    <div class="side-foot">
+      <p>กด <code style="background:#333;padding:1px 5px;border-radius:3px;color:#fff">←</code> <code style="background:#333;padding:1px 5px;border-radius:3px;color:#fff">→</code> เพื่อข้ามหน้า</p>
+      <p style="margin-top:4px">กด <code style="background:#333;padding:1px 5px;border-radius:3px;color:#fff">H</code> กลับหน้า Home</p>
+    </div>
+  </aside>
+
+  <!-- ============ CANVAS ============ -->
+  <main class="canvas">
+    <div class="toolbar">
+      <button class="toolbtn" onclick="toggleSidebar()" title="ซ่อน/แสดง sidebar">
+        ☰ <span>Screens</span>
+      </button>
+      <div class="nav-arrows">
+        <button class="toolbtn" onclick="prevScreen()">←</button>
+        <button class="toolbtn" onclick="goHome()">⌂ Home</button>
+        <button class="toolbtn" onclick="nextScreen()">→</button>
+      </div>
+    </div>
+
+    <div class="device">
+      <div class="device-screen">
+
+        <!-- ===================== HOME (DEMO LAUNCHER) ===================== -->
+        <section class="screen active" data-screen="home">
+          <div class="demo-home">
+            <h1>L&H Resident</h1>
+            <p class="sub">Interactive Demo · เลือก flow ที่ต้องการเริ่มต้น</p>
+
+            <div class="demo-section" data-go="l1">
+              <h3>Phase 1 · ลงทะเบียนผ่าน Line OA (LIFF)</h3>
+              <p>LINE OA chat → ยืนยันเบอร์ + OTP → กรอกข้อมูลส่วนตัว → ลงทะเบียนเรียบร้อย</p>
+              <div class="count">4 หน้าจอ · ก่อนเข้าอยู่ →</div>
+            </div>
+
+            <div class="demo-section" data-go="a1">
+              <h3>Phase 2 · เข้าใช้ Mobile App</h3>
+              <p>Splash → Login (LINE / Phone+OTP / Apple) → ตรวจรับห้อง → บ้านปรากฏ → ใช้งาน</p>
+              <div class="count">Full journey · 12 หน้าจอ →</div>
+            </div>
+
+            <div class="demo-section" data-go="a2">
+              <h3>เน้นหน้า Login (3 paths)</h3>
+              <p>เปรียบเทียบ Login with LINE vs Phone+OTP vs Sign in with Apple</p>
+              <div class="count">→</div>
+            </div>
+
+            <div class="demo-section" data-go="d1">
+              <h3>เริ่มจากตรวจรับห้อง</h3>
+              <p>นัดวัน → Checklist → ส่ง defect → บ้านปรากฏในแอป</p>
+              <div class="count">5 หน้าจอ →</div>
+            </div>
+
+            <div class="demo-section" data-go="main">
+              <h3>เข้าแอปทันที (post-handover)</h3>
+              <p>กระโดดไปหน้าหลัก พร้อม shortcut ทุก feature</p>
+              <div class="count">→</div>
+            </div>
+
+            <div class="demo-section" data-go="b1">
+              <h3>B · Community Features</h3>
+              <p>จองส่วนกลาง · Events · Chat ลูกบ้าน · Chat นิติฯ</p>
+              <div class="count">8 หน้าจอ →</div>
+            </div>
+
+            <div class="demo-section" data-go="c1">
+              <h3>C · Visitor & Vehicle</h3>
+              <p>ลงทะเบียนผู้มาเยือน · E-STAMP · เบอร์ติดต่อ · VMS</p>
+              <div class="count">5 หน้าจอ →</div>
+            </div>
+
+            <p style="text-align:center;font-size:10px;margin-top:30px;opacity:.5">
+              Forviz × L&H · มิ.ย. 2026
+            </p>
+          </div>
+        </section>
+
+        <!-- ===================== L1 LINE OA Chat + Rich Menu ===================== -->
+        <section class="screen" data-screen="l1">
+          <!-- LINE chat header -->
+          <div style="background:#fff;padding:10px 14px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--gray-200);flex-shrink:0">
+            <span style="font-size:14px;cursor:pointer;color:var(--gray-700)">←</span>
+            <span style="font-size:10px;background:#fee;color:#cc0000;padding:1px 6px;border-radius:8px;font-weight:600">22</span>
+            <div class="avatar" style="background:var(--navy);color:var(--gold);width:26px;height:26px;font-size:9px;border-radius:6px">LH</div>
+            <div style="flex:1;font-size:12px;font-weight:600;color:var(--text)">LAND & HOUSES</div>
+            <span style="font-size:14px;color:var(--gray-500)">🔍</span>
+            <span style="font-size:14px;color:var(--gray-500)">≡</span>
+          </div>
+
+          <!-- Chat body -->
+          <div class="body" style="background:#CBDCE8;padding:12px 12px 0;display:flex;flex-direction:column;gap:8px">
+            <!-- Bot welcome -->
+            <div style="display:flex;gap:6px;align-items:flex-end">
+              <div class="avatar" style="background:var(--navy);color:var(--gold);width:26px;height:26px;font-size:9px;border-radius:50%">LH</div>
+              <div style="background:#fff;padding:9px 11px;border-radius:14px;border-top-left-radius:4px;max-width:78%;font-size:11px;line-height:1.5;color:var(--text)">
+                สวัสดีค่ะ ยินดีต้อนรับสู่ <strong>LAND & HOUSES</strong> Official Account เลือกบริการที่ต้องการได้เลย หรือพิมพ์คำถามมาได้ค่ะ
+              </div>
+            </div>
+
+            <!-- User reply (right) -->
+            <div style="align-self:flex-end;display:flex;gap:6px;align-items:flex-end">
+              <div style="background:#06C755;color:#fff;padding:9px 11px;border-radius:14px;border-top-right-radius:4px;max-width:78%;font-size:11px;font-weight:500">
+                สนใจบ้านโซนบางนา งบ 6-7 ล้าน
+              </div>
+              <div class="avatar" style="width:22px;height:22px;background:var(--gray-300);font-size:10px;border-radius:50%">สม</div>
+            </div>
+
+            <!-- Bot with quick replies -->
+            <div style="display:flex;gap:6px;align-items:flex-end">
+              <div class="avatar" style="background:var(--navy);color:var(--gold);width:26px;height:26px;font-size:9px;border-radius:50%">LH</div>
+              <div style="background:#fff;padding:9px 11px;border-radius:14px;border-top-left-radius:4px;max-width:78%;font-size:11px;line-height:1.5;color:var(--text)">
+                รับทราบค่ะ เลือกประเภทที่อยู่อาศัย
+                <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
+                  <span style="background:#fff;border:1.5px solid #06C755;color:#06C755;padding:4px 10px;border-radius:12px;font-size:10px;font-weight:600">บ้านเดี่ยว</span>
+                  <span style="background:#fff;border:1.5px solid var(--gray-300);color:var(--gray-500);padding:4px 10px;border-radius:12px;font-size:10px">ทาวน์โฮม</span>
+                  <span style="background:#fff;border:1.5px solid var(--gray-300);color:var(--gray-500);padding:4px 10px;border-radius:12px;font-size:10px">คอนโด</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bot project recommendation with register link -->
+            <div style="display:flex;gap:6px;align-items:flex-end">
+              <div class="avatar" style="background:var(--navy);color:var(--gold);width:26px;height:26px;font-size:9px;border-radius:50%">LH</div>
+              <div style="background:#fff;padding:10px;border-radius:14px;border-top-left-radius:4px;max-width:80%;font-size:11px;line-height:1.5;color:var(--text)">
+                <strong>โครงการ B</strong> – เริ่ม 6.9 ลบ.<br>
+                ดูรายละเอียด: <a style="color:#3A7CA5;text-decoration:underline">www.lh.co.th/vive-bangna</a>
+                <div style="margin-top:6px">ต้องการให้เจ้าหน้าที่ติดต่อแนะนำและแจ้งโปรโมชั่นไหมคะ</div>
+                <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--gray-200);text-align:center;cursor:pointer" data-go="l2">
+                  <span style="color:#06C755;font-weight:700;font-size:11px">→ ลงทะเบียนความสนใจ</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Rich Menu (3-block layout per Figma) -->
+          <div style="background:#fff;flex-shrink:0">
+            <div style="display:grid;grid-template-columns:1.05fr 1fr;gap:0;height:130px">
+              <!-- Left: Big L&H block -->
+              <div style="background:var(--navy);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px;text-align:center">
+                <div style="font-size:24px;margin-bottom:4px">🏛</div>
+                <div style="font-size:11px;font-weight:700;letter-spacing:1px">LAND & HOUSES</div>
+              </div>
+              <!-- Right column: 2 stacked -->
+              <div style="display:grid;grid-template-rows:1fr 1fr;gap:0">
+                <div style="background:linear-gradient(90deg,rgba(27,58,92,.85),rgba(27,58,92,.4)),url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 60%22><rect fill=%22%23A8BBD0%22 width=%22100%22 height=%2260%22/><rect fill=%22%237A95B5%22 x=%2230%22 y=%2215%22 width=%2245%22 height=%2240%22/><polygon fill=%22%235A7A9C%22 points=%2225,15 75,15 50,0%22/></svg>');background-size:cover;color:#fff;padding:8px 10px;cursor:pointer;display:flex;flex-direction:column;justify-content:center" data-go="l2">
+                  <div style="font-size:11px;font-weight:700">Register</div>
+                  <div style="font-size:10px;font-weight:500">or Login</div>
+                  <div style="font-size:8px;opacity:.85;margin-top:2px">ลงทะเบียน · เข้าใช้งาน</div>
+                </div>
+                <div style="background:linear-gradient(90deg,rgba(139,107,30,.85),rgba(139,107,30,.4)),url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 60%22><rect fill=%22%23D4B57A%22 width=%22100%22 height=%2260%22/><circle fill=%22%238B6B1E%22 cx=%2240%22 cy=%2230%22 r=%2210%22/><circle fill=%22%23A8852E%22 cx=%2260%22 cy=%2235%22 r=%2210%22/></svg>');background-size:cover;color:#fff;padding:8px 10px;display:flex;flex-direction:column;justify-content:center">
+                  <div style="font-size:11px;font-weight:700;letter-spacing:1px">PRIVILEGES</div>
+                  <div style="font-size:8px;opacity:.85;margin-top:2px">สิทธิพิเศษสำหรับลูกบ้าน</div>
+                </div>
+              </div>
+            </div>
+            <div style="border-top:1px solid var(--gray-200);padding:8px 14px;display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:14px;color:var(--gray-400)">⌨</span>
+              <span style="font-size:11px;color:var(--gray-700);font-weight:600">เมนู ▾</span>
+              <span></span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== L2 LIFF Step 1: Phone + OTP (verify identity) ===================== -->
+        <section class="screen" data-screen="l2">
+          <div class="status-bar light"><span>9:41</span><span>●●● 100%</span></div>
+          <!-- LIFF header (LINE Application bar) -->
+          <div style="background:#fff;border-bottom:1px solid var(--gray-200);padding:8px 14px;display:flex;align-items:center;flex-shrink:0">
+            <div style="flex:1;text-align:center">
+              <div style="font-size:13px;font-weight:700">LINE Application</div>
+              <div style="font-size:9px;color:var(--gray-500)">https://www.lh.co.th/LINEOA</div>
+            </div>
+            <span style="font-size:16px;color:var(--gray-500);cursor:pointer" data-back>✕</span>
+          </div>
+          <div class="body" style="padding:20px 22px">
+            <!-- L&H Logo -->
+            <div style="text-align:center;margin-bottom:14px">
+              <div style="display:inline-flex;align-items:center;gap:6px">
+                <div style="width:32px;height:32px;background:var(--navy);color:var(--gold);display:flex;align-items:center;justify-content:center;border-radius:6px;font-size:14px;font-weight:700">🏛</div>
+                <div style="font-size:14px;font-weight:700;letter-spacing:.5px;color:var(--navy)">LAND & HOUSES</div>
+              </div>
+            </div>
+
+            <!-- Step indicator -->
+            <div class="row" style="gap:4px;margin-bottom:18px">
+              <div style="flex:1;height:3px;background:var(--navy);border-radius:2px"></div>
+              <div style="flex:1;height:3px;background:var(--gray-200);border-radius:2px"></div>
+            </div>
+            <p style="font-size:10px;color:var(--gray-500);font-weight:600;letter-spacing:.5px;margin-bottom:6px">ขั้นตอนที่ 1 / 2</p>
+            <h2 style="font-size:16px">ยืนยันเบอร์โทรของคุณ</h2>
+            <p class="sub" style="margin-top:6px;line-height:1.55">เพื่อให้เจ้าหน้าที่ติดต่อกลับได้สะดวก · เบอร์นี้จะใช้เป็นบัญชีของคุณข้าม Line OA และ Mobile App ในอนาคต</p>
+
+            <!-- Phone field -->
+            <div style="margin-top:18px">
+              <p style="font-size:9px;font-weight:600;color:var(--gray-500);letter-spacing:1px;margin-bottom:2px">MOBILE NUMBER</p>
+              <input style="display:block;width:100%;padding:6px 0;border:none;border-bottom:1.5px solid var(--navy);font-size:13px;color:var(--text);font-family:inherit;background:transparent;outline:none" value="081 234 5678" inputmode="tel">
+            </div>
+
+            <p style="font-size:10px;color:#06C755;margin-top:8px;font-weight:600">✓ ส่ง OTP เรียบร้อย</p>
+
+            <!-- OTP boxes -->
+            <div style="margin-top:18px">
+              <p style="font-size:9px;font-weight:600;color:var(--gray-500);letter-spacing:1px;margin-bottom:8px">รหัส OTP 6 หลัก</p>
+              <div class="row" style="gap:6px;justify-content:space-between">
+                <div class="otp-box filled" style="width:38px;height:44px;font-size:18px">2</div>
+                <div class="otp-box filled" style="width:38px;height:44px;font-size:18px">9</div>
+                <div class="otp-box filled" style="width:38px;height:44px;font-size:18px">5</div>
+                <div class="otp-box filled" style="width:38px;height:44px;font-size:18px">1</div>
+                <div class="otp-box" style="width:38px;height:44px;font-size:18px">_</div>
+                <div class="otp-box" style="width:38px;height:44px;font-size:18px"></div>
+              </div>
+              <div class="row between" style="margin-top:8px">
+                <span style="font-size:10px;color:var(--gray-500)">ขอใหม่ใน <strong style="color:var(--navy)">00:42</strong></span>
+                <span style="font-size:10px;color:var(--gray-400)">ส่งใหม่</span>
+              </div>
+            </div>
+
+            <button class="btn" data-go="l3">ยืนยัน OTP</button>
+
+            <p class="sub" style="text-align:center;margin-top:14px;font-size:10px">หมายเลขโทรศัพท์ของคุณจะถูกเก็บเป็นความลับ<br>ตามนโยบาย <span style="color:var(--navy);font-weight:600">PDPA</span></p>
+          </div>
+        </section>
+
+        <!-- ===================== L3 LIFF Step 2: Profile Form (name + other) ===================== -->
+        <section class="screen" data-screen="l3">
+          <div class="status-bar light"><span>9:41</span><span>●●● 100%</span></div>
+          <div style="background:#fff;border-bottom:1px solid var(--gray-200);padding:8px 14px;display:flex;align-items:center;flex-shrink:0">
+            <span style="font-size:16px;color:var(--gray-500);cursor:pointer" data-back>←</span>
+            <div style="flex:1;text-align:center">
+              <div style="font-size:13px;font-weight:700">LINE Application</div>
+              <div style="font-size:9px;color:var(--gray-500)">https://www.lh.co.th/LINEOA</div>
+            </div>
+            <span style="font-size:16px;color:transparent">←</span>
+          </div>
+          <div class="body" style="padding:20px 22px">
+            <div style="text-align:center;margin-bottom:14px">
+              <div style="display:inline-flex;align-items:center;gap:6px">
+                <div style="width:32px;height:32px;background:var(--navy);color:var(--gold);display:flex;align-items:center;justify-content:center;border-radius:6px;font-size:14px;font-weight:700">🏛</div>
+                <div style="font-size:14px;font-weight:700;letter-spacing:.5px;color:var(--navy)">LAND & HOUSES</div>
+              </div>
+            </div>
+
+            <!-- Step indicator -->
+            <div class="row" style="gap:4px;margin-bottom:18px">
+              <div style="flex:1;height:3px;background:var(--navy);border-radius:2px"></div>
+              <div style="flex:1;height:3px;background:var(--navy);border-radius:2px"></div>
+            </div>
+            <p style="font-size:10px;color:var(--gray-500);font-weight:600;letter-spacing:.5px;margin-bottom:6px">ขั้นตอนที่ 2 / 2</p>
+            <h2 style="font-size:16px">กรอกข้อมูลของคุณ</h2>
+            <p class="sub" style="margin-top:6px;line-height:1.55">กรุณากรอกข้อมูลสั้นๆ เพื่อให้โทรกลับภายใน 1 วันทำการ</p>
+
+            <!-- Verified phone summary chip -->
+            <div style="background:#E8F5EA;padding:10px 12px;border-radius:8px;margin-top:14px;display:flex;align-items:center;gap:8px">
+              <span style="color:#06C755;font-size:14px">✓</span>
+              <div style="flex:1">
+                <p style="font-size:10px;color:#065F46;font-weight:600">เบอร์ยืนยันแล้ว</p>
+                <p style="font-size:11px;color:var(--text);font-weight:600">081 234 5678</p>
+              </div>
+              <span style="font-size:10px;color:#06C755;text-decoration:underline;cursor:pointer">แก้ไข</span>
+            </div>
+
+            <!-- Underline-style form fields (no MOBILE NUMBER) -->
+            <div style="margin-top:14px">
+              <p style="font-size:9px;font-weight:600;color:var(--gray-500);letter-spacing:1px;margin-bottom:2px">FIRSTNAME</p>
+              <input style="display:block;width:100%;padding:6px 0;border:none;border-bottom:1.5px solid var(--gray-300);font-size:13px;color:var(--text);font-family:inherit;background:transparent;outline:none" value="สมชาย">
+            </div>
+            <div style="margin-top:18px">
+              <p style="font-size:9px;font-weight:600;color:var(--gray-500);letter-spacing:1px;margin-bottom:2px">LASTNAME</p>
+              <input style="display:block;width:100%;padding:6px 0;border:none;border-bottom:1.5px solid var(--gray-300);font-size:13px;color:var(--text);font-family:inherit;background:transparent;outline:none" value="ใจดี">
+            </div>
+            <div style="margin-top:18px">
+              <p style="font-size:9px;font-weight:600;color:var(--gray-500);letter-spacing:1px;margin-bottom:2px">E-MAIL</p>
+              <input style="display:block;width:100%;padding:6px 0;border:none;border-bottom:1.5px solid var(--gray-300);font-size:13px;color:var(--text);font-family:inherit;background:transparent;outline:none" value="somchai@example.com">
+            </div>
+            <div style="margin-top:18px">
+              <p style="font-size:9px;font-weight:600;color:var(--gray-500);letter-spacing:1px;margin-bottom:2px">BUDGET</p>
+              <div style="padding:6px 0;border-bottom:1.5px solid var(--gray-300);font-size:13px;color:var(--text);display:flex;justify-content:space-between;align-items:center;cursor:pointer">
+                <span>6 - 7 ล้านบาท</span>
+                <span style="color:var(--gray-400)">▾</span>
+              </div>
+            </div>
+            <div style="margin-top:18px">
+              <p style="font-size:9px;font-weight:600;color:var(--gray-500);letter-spacing:1px;margin-bottom:2px">ROOM TYPE</p>
+              <div style="padding:6px 0;border-bottom:1.5px solid var(--gray-300);font-size:13px;color:var(--text);display:flex;justify-content:space-between;align-items:center;cursor:pointer">
+                <span>บ้านเดี่ยว · 3 ห้องนอน</span>
+                <span style="color:var(--gray-400)">▾</span>
+              </div>
+            </div>
+
+            <!-- Privacy checkbox -->
+            <div class="row" style="margin-top:20px;gap:10px;align-items:flex-start">
+              <div style="width:16px;height:16px;border:1.5px solid var(--navy);background:var(--navy);border-radius:3px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;flex-shrink:0;margin-top:2px;cursor:pointer">✓</div>
+              <p class="sub" style="font-size:10px;line-height:1.5">I have read and accept the <span style="color:var(--navy);font-weight:600;text-decoration:underline">Privacy Policy</span> which contains the details of the protection of my personal data.</p>
+            </div>
+
+            <button class="btn" data-go="l4">ยืนยัน</button>
+          </div>
+        </section>
+
+        <!-- ===================== L4 Registration Complete (END · ไม่ลิงก์ไปแอป) ===================== -->
+        <section class="screen" data-screen="l4">
+          <div class="status-bar light"><span>9:41</span><span>●●● 100%</span></div>
+          <div style="background:#fff;border-bottom:1px solid var(--gray-200);padding:8px 14px;display:flex;align-items:center;flex-shrink:0">
+            <div style="flex:1;text-align:center">
+              <div style="font-size:13px;font-weight:700">LINE Application</div>
+              <div style="font-size:9px;color:var(--gray-500)">https://www.lh.co.th/LINEOA</div>
+            </div>
+            <span style="font-size:16px;color:transparent">✕</span>
+          </div>
+          <div class="body" style="padding:30px 22px;text-align:center">
+            <div style="display:inline-flex;align-items:center;gap:6px;margin-bottom:24px">
+              <div style="width:32px;height:32px;background:var(--navy);color:var(--gold);display:flex;align-items:center;justify-content:center;border-radius:6px;font-size:14px;font-weight:700">🏛</div>
+              <div style="font-size:14px;font-weight:700;letter-spacing:.5px;color:var(--navy)">LAND & HOUSES</div>
+            </div>
+
+            <div style="width:90px;height:90px;background:#D1FAE5;border-radius:50%;margin:0 auto 18px;display:flex;align-items:center;justify-content:center;font-size:46px;color:var(--green)">✓</div>
+
+            <h2 style="font-size:18px">ลงทะเบียนเรียบร้อย</h2>
+            <p class="sub" style="margin-top:8px;line-height:1.6">ขอบคุณที่สนใจ<br>เจ้าหน้าที่ L&H จะติดต่อกลับภายใน <strong style="color:var(--text)">1 วันทำการ</strong></p>
+
+            <div class="card flat" style="text-align:left;background:#F5F6F8;border:none;margin-top:22px">
+              <p style="font-size:10px;color:var(--gray-500);font-weight:600;letter-spacing:.5px;margin-bottom:8px">ข้อมูลที่บันทึก</p>
+              <div class="row between" style="margin-bottom:6px"><span class="sub">ชื่อ</span><span style="font-size:11px;font-weight:600">สมชาย ใจดี</span></div>
+              <div class="row between" style="margin-bottom:6px"><span class="sub">เบอร์</span><span style="font-size:11px;font-weight:600">081 234 5678</span></div>
+              <div class="row between" style="margin-bottom:6px"><span class="sub">งบประมาณ</span><span style="font-size:11px;font-weight:600">6 - 7 ลบ.</span></div>
+              <div class="row between"><span class="sub">ประเภท</span><span style="font-size:11px;font-weight:600">บ้านเดี่ยว · 3 ห้องนอน</span></div>
+            </div>
+
+            <div style="background:#FEF3C7;padding:12px;border-radius:10px;margin-top:16px;text-align:left">
+              <p style="font-size:11px;color:#92400E;line-height:1.5">
+                💡 <strong>หมายเหตุ:</strong> ขั้นตอนนี้คือการลงทะเบียนความสนใจเพื่อรับข้อมูลโครงการ — เมื่อท่านตัดสินใจซื้อและถึงช่วง pre-handover ทาง L&H จะให้ลิงก์ดาวน์โหลด Mobile App แยกต่างหาก
+              </p>
+            </div>
+
+            <button class="btn" data-go="l1">กลับสู่ Line OA</button>
+            <p class="sub" style="margin-top:14px;font-size:10px">เลขที่อ้างอิง: <span style="font-family:monospace;color:var(--text)">REG-2026-060900142</span></p>
+          </div>
+        </section>
+
+        <!-- ===================== A1 Splash ===================== -->
+        <section class="screen" data-screen="a1">
+          <div style="flex:1;background:linear-gradient(180deg,var(--navy) 0%,var(--navy-dark) 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;gap:22px;cursor:pointer" data-go="a2">
+            <div class="logo">L&H</div>
+            <div style="text-align:center">
+              <div style="font-size:22px;font-weight:700">L&H Resident</div>
+              <div style="font-size:13px;opacity:.7;margin-top:4px">บ้านของคุณ · ในมือคุณ</div>
+            </div>
+            <div style="margin-top:30px;width:28px;height:28px;border:2.5px solid rgba(255,255,255,.25);border-top-color:var(--gold);border-radius:50%;animation:spin 1s linear infinite"></div>
+            <p style="position:absolute;bottom:30px;font-size:10px;color:rgba(255,255,255,.4)">แตะหน้าจอเพื่อเริ่ม</p>
+          </div>
+        </section>
+
+        <!-- ===================== A2 Login (Mobile App · Phase 2) ===================== -->
+        <section class="screen" data-screen="a2">
+          <div class="status-bar light"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="body" style="padding:24px 22px">
+            <div style="text-align:center;margin:10px 0 24px">
+              <div class="logo" style="width:64px;height:64px;font-size:24px;margin:0 auto"></div>
+              <h2 style="margin-top:16px">เข้าสู่ระบบ</h2>
+              <p class="sub">L&H Resident · เลือกวิธีเข้าใช้</p>
+            </div>
+
+            <button class="btn" style="background:#06C755;margin-top:0" data-go="a7">
+              <span style="display:inline-flex;align-items:center;gap:8px;justify-content:center"><span style="background:#fff;color:#06C755;width:18px;height:18px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:11px">L</span> เข้าสู่ระบบด้วย LINE</span>
+            </button>
+            <p class="sub" style="text-align:center;margin-top:6px;font-size:10px">เร็วที่สุด · 1-tap ถ้าเคยลงทะเบียนใน Line OA L&H</p>
+
+            <div class="row" style="margin:20px 0 14px;align-items:center;gap:10px">
+              <div style="flex:1;height:1px;background:var(--gray-200)"></div>
+              <span style="font-size:11px;color:var(--gray-400)">หรือ</span>
+              <div style="flex:1;height:1px;background:var(--gray-200)"></div>
+            </div>
+
+            <label class="label" style="margin-top:0">เบอร์โทรศัพท์</label>
+            <input class="input" value="081 234 5678" inputmode="tel">
+            <button class="btn ghost" data-go="a3">ขอรหัส OTP</button>
+
+            <div style="margin-top:20px">
+              <button class="btn" style="background:#000;margin:0" data-go="a3">
+                <span style="display:inline-flex;align-items:center;gap:8px;justify-content:center"> Sign in with Apple</span>
+              </button>
+            </div>
+
+            <p class="sub" style="text-align:center;margin-top:22px;line-height:1.5">ใช้เบอร์เดียวกับที่ลงทะเบียนใน Line OA L&H<br>ระบบจะเชื่อมข้อมูลให้อัตโนมัติ</p>
+          </div>
+        </section>
+
+        <!-- ===================== A3 OTP ===================== -->
+        <section class="screen" data-screen="a3">
+          <div class="status-bar light"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="app-header light"><span class="back" data-back>←</span><span class="title">ยืนยัน OTP</span></div>
+          <div class="body" style="padding:24px 22px">
+            <h2>ใส่รหัส 6 หลัก</h2>
+            <p class="sub">เราส่ง OTP ไปที่ 081-***-5678</p>
+            <div class="row" style="gap:8px;justify-content:center;margin:32px 0">
+              <div class="otp-box filled">8</div>
+              <div class="otp-box filled">4</div>
+              <div class="otp-box filled">2</div>
+              <div class="otp-box filled">1</div>
+              <div class="otp-box">_</div>
+              <div class="otp-box"></div>
+            </div>
+            <div style="text-align:center;font-size:11px;color:var(--gray-500)">
+              ขอ OTP ใหม่ใน <span style="color:var(--navy);font-weight:700">00:45</span>
+            </div>
+            <button class="btn" data-go="d1">ยืนยัน</button>
+            <button class="btn ghost" data-back>เปลี่ยนเบอร์</button>
+          </div>
+        </section>
+
+        <!-- ===================== A4 Sign up ===================== -->
+        <section class="screen" data-screen="a4">
+          <div class="status-bar light"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="app-header light"><span class="back" data-back>←</span><span class="title">สมัครสมาชิก</span></div>
+          <div class="body" style="padding:18px 22px">
+            <p class="sub" style="margin-bottom:10px">1 บัญชี ใช้ได้ทุก surface (Web · Line OA · App)</p>
+            <div class="row" style="gap:4px;margin-bottom:14px">
+              <div style="flex:1;height:4px;background:var(--navy);border-radius:2px"></div>
+              <div style="flex:1;height:4px;background:var(--navy);border-radius:2px"></div>
+              <div style="flex:1;height:4px;background:var(--gray-200);border-radius:2px"></div>
+            </div>
+            <label class="label">ชื่อ-นามสกุล</label>
+            <input class="input" value="สมชาย ใจดี">
+            <label class="label">เบอร์โทรศัพท์</label>
+            <input class="input" value="081 234 5678" inputmode="tel">
+            <label class="label">อีเมล (ไม่บังคับ)</label>
+            <input class="input" value="somchai@example.com">
+            <p class="sub" style="margin-top:10px;line-height:1.5">เราจะส่งรหัส OTP ไปที่เบอร์ที่กรอก เพื่อยืนยันตัวตน</p>
+            <div class="row" style="margin-top:18px;gap:10px;align-items:flex-start">
+              <div style="width:16px;height:16px;border:1.5px solid var(--navy);background:var(--navy);border-radius:4px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;flex-shrink:0;margin-top:1px">✓</div>
+              <p class="sub">ยอมรับข้อกำหนดและเงื่อนไข PDPA</p>
+            </div>
+            <button class="btn" data-go="a3">ขอรหัส OTP</button>
+          </div>
+        </section>
+
+        <!-- ===================== A7 Account Linking (after LINE login) ===================== -->
+        <section class="screen" data-screen="a7">
+          <div class="status-bar light"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="app-header light"><span class="back" data-back>←</span><span class="title">ยืนยันบัญชี</span></div>
+          <div class="body" style="padding:20px 22px">
+            <div style="text-align:center;margin-bottom:18px">
+              <div style="width:64px;height:64px;background:#E8F5EA;border-radius:50%;margin:0 auto;display:flex;align-items:center;justify-content:center;font-size:32px">🔗</div>
+              <h2 style="margin-top:14px">เราพบบัญชีของคุณ</h2>
+              <p class="sub" style="margin-top:6px;line-height:1.5">เราเจอบัญชีที่ลงทะเบียนผ่าน <strong style="color:#06C755">L&H Line OA</strong> ก่อนหน้านี้ ต้องการเข้าใช้ด้วยบัญชีนี้ใช่ไหม?</p>
+            </div>
+
+            <div class="card flat" style="background:#F0F7FF;border:1.5px solid #B5D4F0">
+              <div class="row" style="gap:12px;margin-bottom:12px">
+                <div class="avatar navy" style="width:48px;height:48px;font-size:18px">สม</div>
+                <div style="flex:1">
+                  <h3>สมชาย ใจดี</h3>
+                  <p class="sub">081-***-5678</p>
+                </div>
+                <span style="background:#06C755;color:#fff;padding:3px 8px;border-radius:6px;font-size:9px;font-weight:700">LINE</span>
+              </div>
+              <div class="divider" style="margin:0 0 10px"></div>
+              <div class="row between" style="margin-bottom:6px"><span class="sub">ลงทะเบียนผ่าน</span><span style="font-size:11px;font-weight:600">Line OA · 12 พ.ค. 2026</span></div>
+              <div class="row between" style="margin-bottom:6px"><span class="sub">สัญญาในระบบ</span><span style="font-size:11px;font-weight:600">1 ห้อง · 25/A Sathorn</span></div>
+              <div class="row between"><span class="sub">สถานะ</span><span class="chip gold">รอตรวจรับ</span></div>
+            </div>
+
+            <button class="btn" data-go="d1">ใช่ ใช้บัญชีนี้</button>
+            <button class="btn ghost" data-back>นี่ไม่ใช่ฉัน</button>
+
+            <p class="sub" style="text-align:center;margin-top:16px;font-size:10px;line-height:1.5">หากใช่บัญชีของคุณ Line userId จะถูกเชื่อมกับเบอร์นี้<br>ครั้งต่อไป login ผ่าน LINE จะเข้าได้ทันที (1-tap)</p>
+          </div>
+        </section>
+
+        <!-- ===================== A5 Multi-home ===================== -->
+        <section class="screen" data-screen="a5">
+          <div class="status-bar dark"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="app-header dark"><span class="title">บ้านของคุณ</span><span class="right">+ เพิ่ม</span></div>
+          <div class="body gray" style="padding:16px">
+            <div style="background:linear-gradient(135deg,#D1FAE5,#A7F3D0);padding:14px;border-radius:12px;margin-bottom:14px">
+              <div class="row" style="gap:10px">
+                <div style="width:36px;height:36px;background:var(--green);border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;flex-shrink:0">✓</div>
+                <div>
+                  <p style="font-size:12px;font-weight:700;color:#065F46">รับมอบเรียบร้อย!</p>
+                  <p class="sub" style="color:#065F46;margin-top:2px">บ้านของคุณพร้อมใช้งานแล้ว · เลือกหลังที่ต้องการ</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" style="border:2px solid var(--navy);padding:0;overflow:hidden;position:relative" data-go="a6">
+              <span style="position:absolute;top:10px;left:10px;background:var(--green);color:#fff;padding:3px 10px;border-radius:999px;font-size:9px;font-weight:700;letter-spacing:.5px;z-index:2">✨ ใหม่!</span>
+              <div style="height:100px;background:linear-gradient(135deg,#94B8DA,#1B3A5C);position:relative">
+                <span class="chip gold" style="position:absolute;top:10px;right:10px">เจ้าของ</span>
+              </div>
+              <div style="padding:12px">
+                <h3>L&H The Bangkok Sathorn</h3>
+                <p class="sub">ห้อง 25/A · ตึก B</p>
+                <p class="sub" style="margin-top:6px;color:var(--navy);font-weight:700">● พร้อมใช้งาน</p>
+              </div>
+            </div>
+
+            <p class="sub" style="margin:14px 0 8px;font-weight:600;color:var(--gray-500);font-size:11px;letter-spacing:.5px">บ้านอื่นๆ ของคุณ</p>
+
+            <div class="card" style="padding:0;overflow:hidden" data-go="a6">
+              <div style="height:70px;background:linear-gradient(135deg,#A8D49C,#3E8C2E);position:relative">
+                <span class="chip green" style="position:absolute;top:10px;right:10px">เจ้าของ</span>
+              </div>
+              <div style="padding:12px">
+                <h3>L&H Mantana Bangna</h3>
+                <p class="sub">บ้าน 88/12</p>
+              </div>
+            </div>
+
+            <div class="card" style="padding:0;overflow:hidden" data-go="a6">
+              <div style="height:70px;background:linear-gradient(135deg,#E0A45A,#8C5A1E);position:relative">
+                <span class="chip" style="position:absolute;top:10px;right:10px;background:#E0E7F0;color:#1B3A5C">ผู้เช่า</span>
+              </div>
+              <div style="padding:12px">
+                <h3>L&H Nantawan Pinklao</h3>
+                <p class="sub">บ้าน 42/5</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== A6 Role switch ===================== -->
+        <section class="screen" data-screen="a6">
+          <div class="status-bar light"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="app-header light"><span class="back" data-back>←</span><span class="title">บทบาทผู้ใช้</span></div>
+          <div class="body" style="padding:16px">
+            <h3 style="margin-bottom:4px">L&H The Bangkok Sathorn</h3>
+            <p class="sub" style="margin-bottom:16px">ห้อง 25/A · เลือกบทบาทเพื่อจัดการสิทธิ์</p>
+
+            <div class="card" style="border:2px solid var(--navy);background:#F0F5FA" data-go="main">
+              <div class="row between">
+                <div class="row">
+                  <div class="avatar navy">เ</div>
+                  <div>
+                    <h3>เจ้าของบ้าน (Owner)</h3>
+                    <p class="sub">เข้าถึงทุก feature</p>
+                  </div>
+                </div>
+                <span class="chip gold">✓ เลือก</span>
+              </div>
+              <div class="divider"></div>
+              <p class="sub" style="font-size:10px">✓ จัดการสมาชิก · จ่ายบิล · จองส่วนกลาง · แจ้งซ่อม · VMS</p>
+            </div>
+
+            <div class="card" data-go="main">
+              <div class="row between">
+                <div class="row">
+                  <div class="avatar gold">ผ</div>
+                  <div>
+                    <h3>ผู้เช่า (Tenant)</h3>
+                    <p class="sub">สิทธิ์จำกัด · ไม่รวมการจ่ายค่าส่วนกลาง</p>
+                  </div>
+                </div>
+                <span class="chip">เลือก</span>
+              </div>
+            </div>
+
+            <div class="card" data-go="main">
+              <div class="row between">
+                <div class="row">
+                  <div class="avatar" style="background:var(--gray-300)">ค</div>
+                  <div>
+                    <h3>สมาชิกในครอบครัว</h3>
+                    <p class="sub">โดยเจ้าของบ้านเพิ่ม</p>
+                  </div>
+                </div>
+                <span class="chip">เลือก</span>
+              </div>
+            </div>
+
+            <button class="btn" data-go="main">เข้าสู่หน้าหลัก</button>
+          </div>
+        </section>
+
+        <!-- ===================== MAIN DASHBOARD ===================== -->
+        <section class="screen" data-screen="main">
+          <div class="status-bar dark"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="body gray" style="padding:14px">
+            <div class="dash-hero">
+              <p style="font-size:11px;opacity:.7">สวัสดี ☀️</p>
+              <h2 style="color:#fff;margin-top:4px">สมชาย ใจดี</h2>
+              <p style="font-size:11px;opacity:.8;margin-top:4px">L&H The Bangkok Sathorn · ห้อง 25/A</p>
+              <div class="row" style="margin-top:14px;gap:8px">
+                <span class="chip" style="background:rgba(255,255,255,.2);color:#fff">เจ้าของ</span>
+                <span class="chip gold">💰 บิลครบกำหนด 15 มิ.ย.</span>
+              </div>
+            </div>
+
+            <h3 style="margin-bottom:10px">บริการ</h3>
+            <div class="quick-grid">
+              <div class="quick-item" data-go="b1"><div class="qico">🏊</div><div class="qlbl">จองส่วนกลาง</div></div>
+              <div class="quick-item" data-go="b5"><div class="qico">🎉</div><div class="qlbl">กิจกรรม</div></div>
+              <div class="quick-item" data-go="c1"><div class="qico">🪪</div><div class="qlbl">Pre-Register</div></div>
+              <div class="quick-item" data-go="c3"><div class="qico">🅿️</div><div class="qlbl">E-STAMP</div></div>
+              <div class="quick-item" data-go="c5"><div class="qico">🛡️</div><div class="qlbl">VMS</div></div>
+              <div class="quick-item" data-go="c4"><div class="qico">📞</div><div class="qlbl">เบอร์ติดต่อ</div></div>
+              <div class="quick-item" data-go="b7"><div class="qico">💬</div><div class="qlbl">แชท</div></div>
+              <div class="quick-item" data-go="a5"><div class="qico">🏠</div><div class="qlbl">เปลี่ยนบ้าน</div></div>
+            </div>
+
+            <h3 style="margin-bottom:10px;margin-top:10px">กิจกรรมล่าสุด</h3>
+            <div class="card flat">
+              <div class="row between">
+                <div class="row">
+                  <div class="avatar gold">🎉</div>
+                  <div>
+                    <h3>วันเด็กแห่งชาติ 2026</h3>
+                    <p class="sub">11 มิ.ย. · ลานกิจกรรม ตึก A</p>
+                  </div>
+                </div>
+                <span class="chip green">ฟรี</span>
+              </div>
+            </div>
+          </div>
+          <div class="bnav">
+            <div class="tab active"><div class="ico">⌂</div>หน้าหลัก</div>
+            <div class="tab" data-go="b1"><div class="ico">📅</div>จอง</div>
+            <div class="tab" data-go="b7"><div class="ico">💬</div>แชท</div>
+            <div class="tab"><div class="ico">👤</div>โปรไฟล์</div>
+          </div>
+        </section>
+
+        <!-- ===================== B1 Facility list ===================== -->
+        <section class="screen" data-screen="b1">
+          <div class="status-bar dark"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="app-header dark"><span class="back" data-back>←</span><span class="title">จองส่วนกลาง</span><span class="right">📅</span></div>
+          <div class="body gray" style="padding:14px">
+            <div class="row" style="gap:6px;margin-bottom:14px;flex-wrap:wrap">
+              <span class="chip navy">ทั้งหมด</span>
+              <span class="chip">ออกกำลังกาย</span>
+              <span class="chip">ผ่อนคลาย</span>
+            </div>
+            <div class="grid2">
+              <div class="gcard" data-go="b2"><div class="img pool">🏊</div><div class="info"><h4>สระว่ายน้ำ</h4><p>06:00 - 21:00</p></div></div>
+              <div class="gcard" data-go="b2"><div class="img fit">💪</div><div class="info"><h4>Fitness</h4><p>05:00 - 22:00</p></div></div>
+              <div class="gcard" data-go="b2"><div class="img cowork">💼</div><div class="info"><h4>Co-working</h4><p>24 ชม.</p></div></div>
+              <div class="gcard" data-go="b2"><div class="img kid">🎈</div><div class="info"><h4>สนามเด็ก</h4><p>08:00 - 20:00</p></div></div>
+              <div class="gcard" data-go="b2"><div class="img bbq">🔥</div><div class="info"><h4>BBQ Garden</h4><p>16:00 - 22:00</p></div></div>
+              <div class="gcard" data-go="b2"><div class="img garden">🌳</div><div class="info"><h4>สวนหย่อม</h4><p>24 ชม.</p></div></div>
+            </div>
+          </div>
+          <div class="bnav">
+            <div class="tab" data-go="main"><div class="ico">⌂</div>หน้าหลัก</div>
+            <div class="tab active"><div class="ico">📅</div>จอง</div>
+            <div class="tab" data-go="b7"><div class="ico">💬</div>แชท</div>
+            <div class="tab"><div class="ico">👤</div>โปรไฟล์</div>
+          </div>
+        </section>
+
+        <!-- ===================== B2 Facility detail ===================== -->
+        <section class="screen" data-screen="b2">
+          <div style="height:160px;background:linear-gradient(135deg,#5AB4E0,#1E5A8C);display:flex;align-items:center;justify-content:center;font-size:50px;position:relative;flex-shrink:0">🏊
+            <span style="position:absolute;top:18px;left:18px;color:#fff;font-size:18px;cursor:pointer" data-back>←</span>
+            <span style="position:absolute;top:18px;right:18px;color:#fff;font-size:18px">♡</span>
+          </div>
+          <div class="body" style="padding:18px">
+            <div class="row between">
+              <h2>สระว่ายน้ำ</h2>
+              <span class="chip green">เปิดอยู่</span>
+            </div>
+            <p class="sub" style="margin-top:6px">ชั้น P · เปิด 06:00 - 21:00</p>
+            <div class="divider"></div>
+            <h3>กฎและข้อกำหนด</h3>
+            <p class="sub" style="margin-top:6px;line-height:1.7">
+              • จองได้สูงสุด 2 ชม./วัน<br>
+              • เด็กอายุต่ำกว่า 12 ต้องมีผู้ปกครอง<br>
+              • ห้ามนำอาหารและเครื่องดื่ม<br>
+              • ต้องสวมชุดว่ายน้ำที่ถูกระเบียบ
+            </p>
+            <div class="divider"></div>
+            <h3>ค่าบริการ</h3>
+            <p class="sub" style="margin-top:4px">ฟรี · สำหรับลูกบ้าน</p>
+          </div>
+          <div style="padding:12px 16px;border-top:1px solid var(--gray-200);background:#fff">
+            <button class="btn" style="margin:0" data-go="b3">เลือกวันและเวลา</button>
+          </div>
+        </section>
+
+        <!-- ===================== B3 Timeslot ===================== -->
+        <section class="screen" data-screen="b3">
+          <div class="status-bar light"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="app-header light"><span class="back" data-back>←</span><span class="title">เลือกวันและเวลา</span></div>
+          <div class="body" style="padding:16px">
+            <h3 style="margin-bottom:10px">มิถุนายน 2026</h3>
+            <div class="cal" style="margin-bottom:14px">
+              <span class="h">จ</span><span class="h">อ</span><span class="h">พ</span><span class="h">พฤ</span><span class="h">ศ</span><span class="h">ส</span><span class="h">อา</span>
+              <span class="d dim">26</span><span class="d dim">27</span><span class="d dim">28</span><span class="d dim">29</span><span class="d dim">30</span><span class="d dim">31</span><span class="d">1</span>
+              <span class="d">2</span><span class="d">3</span><span class="d">4</span><span class="d">5</span><span class="d">6</span><span class="d">7</span><span class="d">8</span>
+              <span class="d">9</span><span class="d dot">10</span><span class="d dot">11</span><span class="d sel">12</span><span class="d dot">13</span><span class="d">14</span><span class="d">15</span>
+              <span class="d">16</span><span class="d">17</span><span class="d">18</span><span class="d">19</span><span class="d">20</span><span class="d">21</span><span class="d">22</span>
+            </div>
+            <div class="divider"></div>
+            <h3 style="margin-bottom:10px">ช่วงเวลา · 12 มิ.ย.</h3>
+            <div class="ts">
+              <div class="slot">06:00 - 07:00</div>
+              <div class="slot">07:00 - 08:00</div>
+              <div class="slot taken">08:00 - 09:00</div>
+              <div class="slot sel">09:00 - 10:00</div>
+              <div class="slot">10:00 - 11:00</div>
+              <div class="slot taken">11:00 - 12:00</div>
+              <div class="slot">15:00 - 16:00</div>
+              <div class="slot">16:00 - 17:00</div>
+            </div>
+          </div>
+          <div style="padding:12px 16px;border-top:1px solid var(--gray-200);background:#fff">
+            <button class="btn" style="margin:0" data-go="b4">ยืนยันการจอง</button>
+          </div>
+        </section>
+
+        <!-- ===================== B4 Booking confirm ===================== -->
+        <section class="screen" data-screen="b4">
+          <div class="status-bar light"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="app-header light"><span class="title">การจองสำเร็จ</span></div>
+          <div class="body gray" style="padding:18px;text-align:center">
+            <div style="width:70px;height:70px;background:#D1FAE5;border-radius:50%;margin:10px auto;display:flex;align-items:center;justify-content:center;font-size:34px;color:var(--green)">✓</div>
+            <h2 style="margin-top:10px">จองเรียบร้อย</h2>
+            <p class="sub">แสดง QR ที่ทางเข้าเพื่อ check-in</p>
+
+            <div class="card flat" style="margin-top:16px;text-align:left">
+              <div class="qr"></div>
+              <p style="font-family:monospace;font-size:11px;text-align:center;margin-top:10px;color:var(--gray-500)">BK-2026-061200094</p>
+              <div class="divider"></div>
+              <div class="row between" style="margin-bottom:8px"><span class="sub">สถานที่</span><span style="font-size:12px;font-weight:600">สระว่ายน้ำ</span></div>
+              <div class="row between" style="margin-bottom:8px"><span class="sub">วันที่</span><span style="font-size:12px;font-weight:600">12 มิ.ย. 2026</span></div>
+              <div class="row between" style="margin-bottom:8px"><span class="sub">เวลา</span><span style="font-size:12px;font-weight:600">09:00 - 10:00</span></div>
+              <div class="row between"><span class="sub">ผู้จอง</span><span style="font-size:12px;font-weight:600">สมชาย ใจดี</span></div>
+            </div>
+            <button class="btn ghost" style="background:#fff" data-go="main">กลับหน้าหลัก</button>
+          </div>
+        </section>
+
+        <!-- ===================== B5 Events list ===================== -->
+        <section class="screen" data-screen="b5">
+          <div class="status-bar dark"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="app-header dark"><span class="back" data-back>←</span><span class="title">กิจกรรม</span><span class="right">🔍</span></div>
+          <div class="body gray" style="padding:14px">
+            <div class="row" style="gap:6px;margin-bottom:14px">
+              <span class="chip navy">กำลังจะมาถึง</span>
+              <span class="chip">ลงทะเบียนแล้ว</span>
+            </div>
+
+            <div class="event-card" data-go="b6">
+              <div class="banner">🎉 วันเด็กแห่งชาติ 2026</div>
+              <div class="meta">
+                <div>
+                  <p style="font-size:11px;font-weight:600">11 มิ.ย. · 10:00 - 16:00</p>
+                  <p class="sub">ลานกิจกรรม ตึก A</p>
+                </div>
+                <span class="chip green">ฟรี</span>
+              </div>
+            </div>
+
+            <div class="event-card" data-go="b6">
+              <div class="banner b2">📚 อบรม Home Smart Hub</div>
+              <div class="meta">
+                <div>
+                  <p style="font-size:11px;font-weight:600">15 มิ.ย. · 14:00 - 16:00</p>
+                  <p class="sub">Co-working space</p>
+                </div>
+                <span class="chip gold">เหลือ 5 ที่</span>
+              </div>
+            </div>
+
+            <div class="event-card" data-go="b6">
+              <div class="banner b3">🛍 ตลาดนัดลูกบ้าน</div>
+              <div class="meta">
+                <div>
+                  <p style="font-size:11px;font-weight:600">22 มิ.ย. · 17:00 - 21:00</p>
+                  <p class="sub">บริเวณ Lobby</p>
+                </div>
+                <span class="chip green">เปิดลงทะเบียน</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== B6 Event detail ===================== -->
+        <section class="screen" data-screen="b6">
+          <div style="height:180px;background:linear-gradient(135deg,#D4A845,#8B6B1E);display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;font-weight:700;position:relative;text-align:center;padding:20px;flex-shrink:0">
+            🎉<br>วันเด็กแห่งชาติ 2026
+            <span style="position:absolute;top:18px;left:18px;color:#fff;font-size:18px;cursor:pointer" data-back>←</span>
+            <span style="position:absolute;top:18px;right:18px;color:#fff;font-size:16px">♡ ⤴</span>
+          </div>
+          <div class="body" style="padding:16px">
+            <span class="chip green">ฟรี · เปิดลงทะเบียน</span>
+            <h2 style="margin-top:10px">วันเด็กแห่งชาติ 2026</h2>
+            <div class="row" style="gap:12px;margin-top:8px">
+              <span class="sub">📅 11 มิ.ย. 2026</span>
+              <span class="sub">🕐 10:00 - 16:00</span>
+            </div>
+            <p class="sub" style="margin-top:4px">📍 ลานกิจกรรม ตึก A</p>
+            <div class="divider"></div>
+            <h3>รายละเอียด</h3>
+            <p class="sub" style="margin-top:6px;line-height:1.7">งานวันเด็กของลูกบ้าน L&H มีซุ้มเกม รับของรางวัล อาหารฟรี และการแสดงจากเด็กๆ ในโครงการ</p>
+            <div class="divider"></div>
+            <div class="row between">
+              <span class="sub">ผู้ลงทะเบียน</span>
+              <span style="font-size:12px;font-weight:700">128 ครอบครัว</span>
+            </div>
+          </div>
+          <div style="padding:12px 16px;border-top:1px solid var(--gray-200);background:#fff">
+            <button class="btn gold" style="margin:0" data-go="main">ลงทะเบียนเข้าร่วม</button>
+          </div>
+        </section>
+
+        <!-- ===================== B7 Community chat list ===================== -->
+        <section class="screen" data-screen="b7">
+          <div class="status-bar dark"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="app-header dark"><span class="back" data-back>←</span><span class="title">แชท</span><span class="right">＋</span></div>
+          <div class="body" style="padding:0">
+            <div class="row" style="border-bottom:1px solid var(--gray-200)">
+              <div style="flex:1;padding:12px;text-align:center;font-size:12px;font-weight:700;color:var(--navy);border-bottom:2.5px solid var(--navy)">ลูกบ้าน</div>
+              <div style="flex:1;padding:12px;text-align:center;font-size:12px;color:var(--gray-400);cursor:pointer" data-go="b8">นิติฯ</div>
+            </div>
+            <div style="padding:0 16px">
+              <div class="row" style="padding:12px 0;border-bottom:1px solid var(--gray-100);cursor:pointer">
+                <div class="avatar gold">🏘</div>
+                <div style="flex:1">
+                  <div class="row between"><h3>ห้องรวมลูกบ้าน Sathorn</h3><span class="sub">15:32</span></div>
+                  <div class="row between"><p class="sub">คุณแม่บ้าน: ขายของได้ที่ไหนคะ?</p><span class="chip red" style="font-size:9px">3</span></div>
+                </div>
+              </div>
+              <div class="row" style="padding:12px 0;border-bottom:1px solid var(--gray-100);cursor:pointer">
+                <div class="avatar navy">🐶</div>
+                <div style="flex:1">
+                  <div class="row between"><h3>กลุ่มเลี้ยงสัตว์</h3><span class="sub">14:21</span></div>
+                  <p class="sub">น้องโกลเด้นออกกำลังกาย...</p>
+                </div>
+              </div>
+              <div class="row" style="padding:12px 0;border-bottom:1px solid var(--gray-100);cursor:pointer">
+                <div class="avatar green">📚</div>
+                <div style="flex:1">
+                  <div class="row between"><h3>แลกเปลี่ยนหนังสือ</h3><span class="sub">เมื่อวาน</span></div>
+                  <p class="sub">มีหนังสือนิยายให้แลกค่ะ</p>
+                </div>
+              </div>
+              <div class="row" style="padding:12px 0;cursor:pointer">
+                <div class="avatar" style="background:#FCD34D">🏃</div>
+                <div style="flex:1">
+                  <div class="row between"><h3>วิ่งตอนเช้า 6 โมง</h3><span class="sub">2 มิ.ย.</span></div>
+                  <p class="sub">นัดพรุ่งนี้ที่ Lobby นะ</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="bnav">
+            <div class="tab" data-go="main"><div class="ico">⌂</div>หน้าหลัก</div>
+            <div class="tab" data-go="b1"><div class="ico">📅</div>จอง</div>
+            <div class="tab active"><div class="ico">💬</div>แชท</div>
+            <div class="tab"><div class="ico">👤</div>โปรไฟล์</div>
+          </div>
+        </section>
+
+        <!-- ===================== B8 Chat นิติฯ ===================== -->
+        <section class="screen" data-screen="b8">
+          <div class="status-bar dark"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="app-header dark"><span class="back" data-back>←</span>
+            <div class="avatar" style="width:32px;height:32px;background:#fff;color:var(--navy)">น</div>
+            <div style="flex:1">
+              <div class="title">นิติบุคคล L&H Sathorn</div>
+              <div style="font-size:10px;opacity:.8">● ออนไลน์ · ตอบใน 5 นาที</div>
+            </div>
+            <span class="right">📞</span>
+          </div>
+          <div class="body gray" style="padding:12px">
+            <div class="chat-feed" style="height:100%">
+              <div class="chat-msgs">
+                <p class="sub" style="text-align:center;margin:8px 0">วันนี้</p>
+                <div class="bubble them">สวัสดีค่ะ มีอะไรให้ช่วยเหลือคะ?</div>
+                <div class="bubble me">น้ำในห้อง 25/A ไหลช้า ช่วยส่งช่างมาดูหน่อยค่ะ</div>
+                <div class="bubble them">รับทราบค่ะ แจ้งช่างมาดูภายในวันนี้นะคะ 🙏</div>
+                <div class="bubble them">ขอเลขห้องและเบอร์ติดต่ออีกครั้งค่ะ</div>
+                <div class="bubble me">25/A ตึก B เบอร์ 081-234-5678 ค่ะ</div>
+                <div class="bubble them">ขอบคุณค่ะ ช่างถึงประมาณ 14:00 ค่ะ ✓</div>
+              </div>
+              <div class="chat-input">
+                <input placeholder="พิมพ์ข้อความ...">
+                <button>→</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== C1 Pre-Register ===================== -->
+        <section class="screen" data-screen="c1">
+          <div class="status-bar light"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="app-header light"><span class="back" data-back>←</span><span class="title">ลงทะเบียนผู้มาเยือน</span></div>
+          <div class="body" style="padding:16px">
+            <p class="sub" style="margin-bottom:10px">ระบบจะส่ง QR ให้ผู้มาเยือนเพื่อแสดงที่ รปภ.</p>
+
+            <label class="label">ชื่อ-นามสกุล ผู้มาเยือน</label>
+            <input class="input" value="คุณวิทยา รักษ์บ้าน">
+
+            <label class="label">เบอร์โทรศัพท์</label>
+            <input class="input" value="089 876 5432">
+
+            <label class="label">เลขทะเบียนรถ (ถ้ามี)</label>
+            <input class="input" value="กข 1234 กรุงเทพ">
+
+            <div class="row" style="gap:12px">
+              <div style="flex:1">
+                <label class="label">วันที่</label>
+                <input class="input" value="10 มิ.ย. 2026">
+              </div>
+              <div style="flex:1">
+                <label class="label">เวลา</label>
+                <input class="input" value="14:00">
+              </div>
+            </div>
+
+            <label class="label">วัตถุประสงค์</label>
+            <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
+              <span class="chip navy">เพื่อน/ครอบครัว</span>
+              <span class="chip">ส่งของ</span>
+              <span class="chip">ช่าง</span>
+            </div>
+
+            <button class="btn" data-go="c2">สร้าง QR Pass</button>
+          </div>
+        </section>
+
+        <!-- ===================== C2 Visitor QR ===================== -->
+        <section class="screen" data-screen="c2">
+          <div class="status-bar dark"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="app-header dark"><span class="back" data-back>←</span><span class="title">QR Pass ผู้มาเยือน</span><span class="right">⤴</span></div>
+          <div class="body" style="padding:16px">
+            <div class="card flat" style="text-align:left">
+              <h3>คุณวิทยา รักษ์บ้าน</h3>
+              <p class="sub">089 876 5432 · 10 มิ.ย. 14:00</p>
+              <div class="divider"></div>
+              <div class="qr"></div>
+              <p style="font-family:monospace;font-size:11px;color:var(--gray-500);margin-top:10px;text-align:center">VIS-061014-0042</p>
+              <p class="sub" style="margin-top:8px;text-align:center">ใช้งานได้ถึง 22:00</p>
+            </div>
+            <div class="card flat" style="margin-top:12px">
+              <h3>ผู้มาเยือนวันนี้</h3>
+              <div class="divider"></div>
+              <div class="row between" style="margin-bottom:10px">
+                <div>
+                  <p style="font-size:12px;font-weight:600">น.ส.อรุณ ทองดี</p>
+                  <p class="sub">10:30 · ใช้แล้ว ✓</p>
+                </div>
+                <span class="chip">เสร็จ</span>
+              </div>
+              <div class="row between">
+                <div>
+                  <p style="font-size:12px;font-weight:600">บริษัทขนส่ง Kerry</p>
+                  <p class="sub">รอเข้า 15:00</p>
+                </div>
+                <span class="chip gold">รอ</span>
+              </div>
+            </div>
+            <button class="btn ghost" data-go="main">กลับหน้าหลัก</button>
+          </div>
+        </section>
+
+        <!-- ===================== C3 E-STAMP ===================== -->
+        <section class="screen" data-screen="c3">
+          <div class="status-bar dark"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="app-header dark"><span class="back" data-back>←</span><span class="title">E-STAMP ประทับตรารถ</span></div>
+          <div class="body gray" style="padding:16px">
+            <div class="veh-card">
+              <p style="font-size:11px;opacity:.8">รถของผู้มาเยือน</p>
+              <div class="plate">กข 1234</div>
+              <p style="font-size:11px;margin-top:8px;opacity:.8">กรุงเทพมหานคร</p>
+            </div>
+
+            <div class="card flat">
+              <div class="row between" style="margin-bottom:8px"><span class="sub">เข้าเมื่อ</span><span style="font-size:12px;font-weight:600">10 มิ.ย. 14:08</span></div>
+              <div class="row between" style="margin-bottom:8px"><span class="sub">จอดอยู่</span><span style="font-size:12px;font-weight:600">02:14 ชม.</span></div>
+              <div class="row between" style="margin-bottom:8px"><span class="sub">ค่าจอด</span><span style="font-size:12px;font-weight:600;color:var(--orange)">฿ 60</span></div>
+              <div class="divider"></div>
+              <div class="row between">
+                <h3>หลังประทับตรา</h3>
+                <span style="font-size:16px;font-weight:800;color:var(--green)">ฟรี</span>
+              </div>
+              <p class="sub" style="margin-top:6px">หมดอายุประทับตรา: 17:00 น.</p>
+            </div>
+
+            <div class="row" style="gap:10px;margin-top:12px">
+              <button class="btn ghost" style="background:#fff;margin:0;flex:1">📷 สแกน QR</button>
+              <button class="btn green" style="margin:0;flex:1" data-go="main">ประทับตรา</button>
+            </div>
+
+            <p class="sub" style="text-align:center;margin-top:16px">ลูกบ้านได้สิทธิ์ประทับตราฟรี 3 คันต่อวัน</p>
+          </div>
+        </section>
+
+        <!-- ===================== C4 Phone Directory ===================== -->
+        <section class="screen" data-screen="c4">
+          <div class="status-bar light"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="app-header light"><span class="back" data-back>←</span><span class="title">เบอร์ติดต่อสำคัญ</span></div>
+          <div class="body" style="padding:16px">
+            <input class="input" placeholder="🔍 ค้นหา..." style="margin-top:0">
+            <p class="sub" style="margin-top:14px;margin-bottom:8px;font-weight:700;color:var(--navy);font-size:11px">ฉุกเฉิน</p>
+            <div>
+              <div class="row between" style="padding:10px 0;border-bottom:1px solid var(--gray-100)">
+                <div class="row"><div class="avatar red">🚨</div><div><p style="font-size:13px;font-weight:600">รปภ. 24 ชม.</p><p class="sub">ตึก B</p></div></div>
+                <span style="font-size:20px;cursor:pointer">📞</span>
+              </div>
+              <div class="row between" style="padding:10px 0;border-bottom:1px solid var(--gray-100)">
+                <div class="row"><div class="avatar red">🚒</div><div><p style="font-size:13px;font-weight:600">ห้องดับเพลิง</p><p class="sub">โซน A</p></div></div>
+                <span style="font-size:20px;cursor:pointer">📞</span>
+              </div>
+            </div>
+            <p class="sub" style="margin-top:16px;margin-bottom:8px;font-weight:700;color:var(--navy);font-size:11px">นิติบุคคล</p>
+            <div>
+              <div class="row between" style="padding:10px 0;border-bottom:1px solid var(--gray-100)">
+                <div class="row"><div class="avatar navy">น</div><div><p style="font-size:13px;font-weight:600">นิติบุคคล L&H</p><p class="sub">จ.-ศ. 08:00 - 17:00</p></div></div>
+                <span style="font-size:20px;cursor:pointer" data-go="b8">📞</span>
+              </div>
+              <div class="row between" style="padding:10px 0;border-bottom:1px solid var(--gray-100)">
+                <div class="row"><div class="avatar gold">ช</div><div><p style="font-size:13px;font-weight:600">ช่างซ่อมบำรุง</p><p class="sub">24 ชม.</p></div></div>
+                <span style="font-size:20px;cursor:pointer">📞</span>
+              </div>
+              <div class="row between" style="padding:10px 0">
+                <div class="row"><div class="avatar green">ม</div><div><p style="font-size:13px;font-weight:600">แม่บ้านส่วนกลาง</p><p class="sub">06:00 - 18:00</p></div></div>
+                <span style="font-size:20px;cursor:pointer">📞</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== C5 VMS Approval ===================== -->
+        <section class="screen" data-screen="c5">
+          <div class="status-bar dark"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="app-header dark"><span class="back" data-back>←</span><span class="title">อนุมัติผู้มาเยือน</span><span class="right">🔔 2</span></div>
+          <div class="body gray" style="padding:14px">
+            <p class="sub" style="margin-bottom:12px">รปภ. ขอตรวจสอบ · 2 รายการรอ</p>
+
+            <div class="card flat" style="border-left:4px solid var(--orange)">
+              <div class="row between">
+                <h3>คุณวิทยา รักษ์บ้าน</h3>
+                <span class="chip gold">รออนุมัติ</span>
+              </div>
+              <p class="sub" style="margin-top:4px">089 876 5432 · กข 1234 กรุงเทพ</p>
+              <p class="sub">📍 ทางเข้าหลัก · 14:08</p>
+              <div class="divider"></div>
+              <p class="sub">"ผู้มาเยือนแจ้งว่ามาหาห้อง 25/A"</p>
+              <div class="row" style="gap:10px;margin-top:12px">
+                <button class="btn red" style="margin:0;flex:1">ปฏิเสธ</button>
+                <button class="btn green" style="margin:0;flex:1" data-go="main">อนุมัติ</button>
+              </div>
+            </div>
+
+            <div class="card flat" style="border-left:4px solid var(--gray-300)">
+              <div class="row between">
+                <h3>Kerry Express</h3>
+                <span class="chip">รอ</span>
+              </div>
+              <p class="sub" style="margin-top:4px">ส่งของ · 15:00</p>
+            </div>
+
+            <h3 style="margin-top:16px;color:var(--gray-500);font-size:12px">ประวัติวันนี้</h3>
+            <div class="card flat" style="margin-top:8px">
+              <div class="row between">
+                <div><h3>น.ส.อรุณ ทองดี</h3><p class="sub">10:30 · ออก 11:45</p></div>
+                <span class="chip green">เสร็จ</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== D1 Inspection Hub ===================== -->
+        <section class="screen" data-screen="d1">
+          <div class="status-bar dark"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="app-header dark"><span class="title">ยินดีต้อนรับ</span></div>
+          <div class="body gray" style="padding:14px">
+            <div style="background:linear-gradient(135deg,var(--navy),var(--navy-light));color:#fff;padding:18px;border-radius:14px;margin-bottom:14px">
+              <p style="font-size:11px;opacity:.85">สวัสดี คุณสมชาย 👋</p>
+              <h2 style="color:#fff;margin-top:6px;font-size:18px">เริ่มกระบวนการรับมอบบ้าน</h2>
+              <p style="font-size:11px;opacity:.85;margin-top:6px;line-height:1.5">เราพบสัญญาจะซื้อจะขายของคุณในระบบ — ขั้นแรกคือนัดตรวจรับห้องก่อนรับกุญแจ</p>
+            </div>
+
+            <div class="card flat" style="border-left:4px solid var(--gold);background:#FEF7E5;border-color:#FDE68A">
+              <p style="font-size:11px;color:#92400E;font-weight:700;letter-spacing:.5px">ห้องที่กำลังจะรับมอบ</p>
+              <h3 style="margin-top:6px;font-size:15px">25/A · ตึก B</h3>
+              <p class="sub" style="margin-top:4px">L&H The Bangkok Sathorn</p>
+              <div class="divider"></div>
+              <div class="row between" style="margin-bottom:6px">
+                <span class="sub">สถานะ</span>
+                <span class="chip gold">พร้อมตรวจรับ</span>
+              </div>
+              <div class="row between">
+                <span class="sub">กำหนดโอน</span>
+                <span style="font-size:12px;font-weight:600">30 มิ.ย. 2026</span>
+              </div>
+            </div>
+
+            <h3 style="margin-bottom:8px;margin-top:14px">ขั้นตอนการรับมอบ</h3>
+
+            <div class="card flat" style="border-left:4px solid var(--green)">
+              <div class="row">
+                <div class="avatar green">✓</div>
+                <div style="flex:1">
+                  <h3>1. แจ้งความพร้อม</h3>
+                  <p class="sub">L&H แจ้งเรียบร้อยเมื่อ 5 มิ.ย.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="card flat" style="border-left:4px solid var(--gold)" data-go="d2">
+              <div class="row between">
+                <div class="row">
+                  <div class="avatar gold">2</div>
+                  <div style="flex:1">
+                    <h3>2. นัดวันตรวจ</h3>
+                    <p class="sub">เลือกวันและเวลาที่สะดวก</p>
+                  </div>
+                </div>
+                <span class="chip gold">กำลังดำเนินการ</span>
+              </div>
+            </div>
+
+            <div class="card flat" style="opacity:.5">
+              <div class="row">
+                <div class="avatar" style="background:var(--gray-300)">3</div>
+                <div style="flex:1">
+                  <h3>3. ตรวจรับห้อง</h3>
+                  <p class="sub">บันทึก defect ในวันที่นัด</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="card flat" style="opacity:.5">
+              <div class="row">
+                <div class="avatar" style="background:var(--gray-300)">4</div>
+                <div style="flex:1">
+                  <h3>4. รอแก้ไข & ตรวจซ้ำ</h3>
+                  <p class="sub">ทีม L&H ดำเนินการแก้ไข</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="card flat" style="opacity:.5">
+              <div class="row">
+                <div class="avatar" style="background:var(--gray-300)">5</div>
+                <div style="flex:1">
+                  <h3>5. รับมอบและโอนกรรมสิทธิ์</h3>
+                  <p class="sub">เซ็นเอกสาร · รับกุญแจ</p>
+                </div>
+              </div>
+            </div>
+
+            <button class="btn" data-go="d2">นัดวันตรวจห้อง</button>
+          </div>
+        </section>
+
+        <!-- ===================== D2 Schedule Picker ===================== -->
+        <section class="screen" data-screen="d2">
+          <div class="status-bar light"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="app-header light"><span class="back" data-back>←</span><span class="title">นัดวันตรวจ</span></div>
+          <div class="body" style="padding:16px">
+            <p class="sub" style="margin-bottom:10px">เลือกวันและเวลา · ใช้เวลาตรวจประมาณ 1.5-2 ชม.</p>
+
+            <h3 style="margin-bottom:10px">มิถุนายน 2026</h3>
+            <div class="cal" style="margin-bottom:14px">
+              <span class="h">จ</span><span class="h">อ</span><span class="h">พ</span><span class="h">พฤ</span><span class="h">ศ</span><span class="h">ส</span><span class="h">อา</span>
+              <span class="d dim">26</span><span class="d dim">27</span><span class="d dim">28</span><span class="d dim">29</span><span class="d dim">30</span><span class="d dim">31</span><span class="d dim">1</span>
+              <span class="d dim">2</span><span class="d dim">3</span><span class="d dim">4</span><span class="d dim">5</span><span class="d dim">6</span><span class="d dim">7</span><span class="d dim">8</span>
+              <span class="d dim">9</span><span class="d dot">10</span><span class="d dot">11</span><span class="d sel">12</span><span class="d dot">13</span><span class="d dot">14</span><span class="d dim">15</span>
+              <span class="d dot">16</span><span class="d dot">17</span><span class="d dot">18</span><span class="d dot">19</span><span class="d dot">20</span><span class="d dim">21</span><span class="d dim">22</span>
+            </div>
+            <div class="divider"></div>
+
+            <h3 style="margin-bottom:10px">ช่วงเวลา · 12 มิ.ย.</h3>
+            <div class="ts">
+              <div class="slot">09:00 - 11:00</div>
+              <div class="slot sel">13:00 - 15:00</div>
+              <div class="slot taken">15:00 - 17:00</div>
+              <div class="slot">17:00 - 19:00</div>
+            </div>
+
+            <div class="divider"></div>
+
+            <h3 style="margin-bottom:8px">ผู้เข้าตรวจร่วม</h3>
+            <div class="row" style="gap:8px;margin-bottom:6px">
+              <span class="chip navy">เจ้าของบ้าน (คุณ)</span>
+              <span class="chip">+ ตัวแทน</span>
+              <span class="chip">+ ผู้เชี่ยวชาญ</span>
+            </div>
+            <p class="sub" style="margin-top:8px">แนะนำ: พาช่างหรือผู้เชี่ยวชาญมาช่วยตรวจ (มีค่าใช้จ่ายเพิ่ม)</p>
+
+            <label class="label">เบอร์ติดต่อในวันตรวจ</label>
+            <input class="input" value="081 234 5678">
+          </div>
+          <div style="padding:12px 16px;border-top:1px solid var(--gray-200);background:#fff">
+            <button class="btn" style="margin:0" data-go="d3">ยืนยันการนัดหมาย</button>
+          </div>
+        </section>
+
+        <!-- ===================== D3 Booking Confirm ===================== -->
+        <section class="screen" data-screen="d3">
+          <div class="status-bar light"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="app-header light"><span class="title">นัดหมายเรียบร้อย</span></div>
+          <div class="body gray" style="padding:18px;text-align:center">
+            <div style="width:80px;height:80px;background:#D1FAE5;border-radius:50%;margin:10px auto;display:flex;align-items:center;justify-content:center;font-size:38px;color:var(--green)">✓</div>
+            <h2 style="margin-top:10px">นัดเรียบร้อย</h2>
+            <p class="sub">ทีม L&H จะรอที่ห้อง ตามเวลานัดหมาย</p>
+
+            <div class="card flat" style="margin-top:18px;text-align:left">
+              <p class="sub" style="font-weight:700;color:var(--navy);font-size:11px;letter-spacing:.5px">รายละเอียดการนัด</p>
+              <div class="divider"></div>
+              <div class="row between" style="margin-bottom:8px"><span class="sub">ห้อง</span><span style="font-size:12px;font-weight:600">25/A · ตึก B</span></div>
+              <div class="row between" style="margin-bottom:8px"><span class="sub">วันที่</span><span style="font-size:12px;font-weight:600">12 มิ.ย. 2026</span></div>
+              <div class="row between" style="margin-bottom:8px"><span class="sub">เวลา</span><span style="font-size:12px;font-weight:600">13:00 - 15:00</span></div>
+              <div class="row between" style="margin-bottom:8px"><span class="sub">ผู้ตรวจร่วม</span><span style="font-size:12px;font-weight:600">เจ้าของบ้าน 1 คน</span></div>
+              <div class="row between"><span class="sub">รหัสนัด</span><span style="font-family:monospace;font-size:11px;color:var(--gray-500)">INS-2026-061200017</span></div>
+            </div>
+
+            <div class="card flat" style="margin-top:12px;text-align:left;background:#FEF3C7;border-color:#FDE68A">
+              <p style="font-size:11px;font-weight:700;color:#92400E">💡 เตรียมตัวก่อนตรวจ</p>
+              <p class="sub" style="margin-top:6px;color:#78350F;line-height:1.6">
+                • เตรียมเอกสาร: บัตร ปชช. + สัญญาจะซื้อจะขาย<br>
+                • พกแบตเตอรี่ + อะแดปเตอร์เพื่อทดสอบไฟ<br>
+                • ใส่รองเท้าที่ถอดง่าย
+              </p>
+            </div>
+
+            <button class="btn" data-go="d4">เริ่มตรวจห้อง →</button>
+            <p class="sub" style="margin-top:10px;font-size:10px">(ในการใช้งานจริง · ปุ่มนี้จะใช้ได้เฉพาะวันที่นัด)</p>
+          </div>
+        </section>
+
+        <!-- ===================== D4 Live Checklist ===================== -->
+        <section class="screen" data-screen="d4">
+          <div class="status-bar dark"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="app-header dark"><span class="back" data-back>←</span><span class="title">Checklist ตรวจห้อง</span><span class="right">💾</span></div>
+          <div class="body gray" style="padding:14px">
+            <div class="card flat" style="background:var(--navy);color:#fff;border:none;margin-bottom:14px">
+              <div class="row between">
+                <div>
+                  <p style="font-size:10px;opacity:.8">กำลังตรวจ</p>
+                  <h3 style="color:#fff">ห้อง 25/A · 12 มิ.ย.</h3>
+                </div>
+                <div style="text-align:right">
+                  <p style="font-size:10px;opacity:.8">พบ defect</p>
+                  <p style="font-size:18px;font-weight:800;color:var(--gold)">3</p>
+                </div>
+              </div>
+              <div style="margin-top:12px;background:rgba(255,255,255,.15);border-radius:8px;height:8px;overflow:hidden">
+                <div style="width:60%;height:100%;background:var(--gold)"></div>
+              </div>
+              <p style="font-size:10px;opacity:.85;margin-top:6px">ตรวจแล้ว 6/10 รายการ</p>
+            </div>
+
+            <div class="card flat" style="border-left:4px solid var(--green)">
+              <div class="row between">
+                <div class="row">
+                  <span style="font-size:18px">🚪</span>
+                  <div>
+                    <h3>ประตู / หน้าต่าง</h3>
+                    <p class="sub">เปิด-ปิดได้ดี · ล็อคได้</p>
+                  </div>
+                </div>
+                <span class="chip green">ผ่าน</span>
+              </div>
+            </div>
+
+            <div class="card flat" style="border-left:4px solid var(--red)" data-go="d5">
+              <div class="row between">
+                <div class="row">
+                  <span style="font-size:18px">🚿</span>
+                  <div>
+                    <h3>ห้องน้ำ · ระบบประปา</h3>
+                    <p class="sub">⚠ พบ defect: น้ำรั่วใต้อ่างล้างหน้า</p>
+                  </div>
+                </div>
+                <span class="chip red">2 issue</span>
+              </div>
+            </div>
+
+            <div class="card flat" style="border-left:4px solid var(--green)">
+              <div class="row between">
+                <div class="row">
+                  <span style="font-size:18px">💡</span>
+                  <div>
+                    <h3>ระบบไฟ · ปลั๊ก</h3>
+                    <p class="sub">ทดสอบครบ · ใช้งานได้</p>
+                  </div>
+                </div>
+                <span class="chip green">ผ่าน</span>
+              </div>
+            </div>
+
+            <div class="card flat" style="border-left:4px solid var(--red)">
+              <div class="row between">
+                <div class="row">
+                  <span style="font-size:18px">🎨</span>
+                  <div>
+                    <h3>สีผนัง · ฝ้าเพดาน</h3>
+                    <p class="sub">⚠ มีรอยขีดข่วนผนังห้องนอน</p>
+                  </div>
+                </div>
+                <span class="chip red">1 issue</span>
+              </div>
+            </div>
+
+            <div class="card flat">
+              <div class="row between">
+                <div class="row">
+                  <span style="font-size:18px;opacity:.5">🏠</span>
+                  <div>
+                    <h3 style="color:var(--gray-500)">พื้น / กระเบื้อง</h3>
+                    <p class="sub">ยังไม่ได้ตรวจ</p>
+                  </div>
+                </div>
+                <span class="chip">รอ</span>
+              </div>
+            </div>
+
+            <div class="card flat">
+              <div class="row between">
+                <div class="row">
+                  <span style="font-size:18px;opacity:.5">❄️</span>
+                  <div>
+                    <h3 style="color:var(--gray-500)">เครื่องปรับอากาศ</h3>
+                    <p class="sub">ยังไม่ได้ตรวจ</p>
+                  </div>
+                </div>
+                <span class="chip">รอ</span>
+              </div>
+            </div>
+          </div>
+          <div style="padding:12px 16px;border-top:1px solid var(--gray-200);background:#fff">
+            <button class="btn" style="margin:0" data-go="d5">ส่ง Report (3 defects)</button>
+          </div>
+        </section>
+
+        <!-- ===================== D5 Defect Report ===================== -->
+        <section class="screen" data-screen="d5">
+          <div class="status-bar light"><span>9:41</span><span>●●● 100%</span></div>
+          <div class="app-header light"><span class="back" data-back>←</span><span class="title">รายงาน Defect</span><span class="right">⤴</span></div>
+          <div class="body gray" style="padding:14px">
+            <div class="card flat" style="background:#FEF3C7;border:none;margin-bottom:14px">
+              <div class="row between">
+                <div>
+                  <p style="font-size:10px;color:#92400E;font-weight:700">ส่งให้ทีม L&H</p>
+                  <h3 style="color:#1A1A1A">พบ 3 รายการที่ต้องแก้ไข</h3>
+                  <p class="sub" style="color:#92400E;margin-top:2px">กำหนดแก้ไขภายใน 7 วัน</p>
+                </div>
+                <div style="font-size:34px">📋</div>
+              </div>
+            </div>
+
+            <h3 style="margin-bottom:8px">รายละเอียด</h3>
+
+            <div class="card flat">
+              <div class="row between" style="margin-bottom:8px">
+                <h3>#1 · ห้องน้ำ · ก๊อกน้ำรั่ว</h3>
+                <span class="chip red">เร่งด่วน</span>
+              </div>
+              <p class="sub">น้ำรั่วใต้อ่างล้างหน้า · ต้องเปลี่ยนข้อต่อ</p>
+              <div class="row" style="gap:6px;margin-top:8px">
+                <div style="width:54px;height:54px;background:linear-gradient(135deg,#94B8DA,#1B3A5C);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px">📷</div>
+                <div style="width:54px;height:54px;background:linear-gradient(135deg,#A8D49C,#3E8C2E);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px">📷</div>
+              </div>
+            </div>
+
+            <div class="card flat">
+              <div class="row between" style="margin-bottom:8px">
+                <h3>#2 · ห้องน้ำ · สีร่อน</h3>
+                <span class="chip gold">ปกติ</span>
+              </div>
+              <p class="sub">มุมเพดานห้องน้ำ · ต้องทาสีใหม่</p>
+              <div class="row" style="gap:6px;margin-top:8px">
+                <div style="width:54px;height:54px;background:linear-gradient(135deg,#D49494,#8C2E2E);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px">📷</div>
+              </div>
+            </div>
+
+            <div class="card flat">
+              <div class="row between" style="margin-bottom:8px">
+                <h3>#3 · ห้องนอน · รอยขีดข่วน</h3>
+                <span class="chip gold">ปกติ</span>
+              </div>
+              <p class="sub">ผนังด้านทิศตะวันออก · ต้องเก็บงานสีใหม่</p>
+              <div class="row" style="gap:6px;margin-top:8px">
+                <div style="width:54px;height:54px;background:linear-gradient(135deg,#E0A45A,#8C5A1E);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px">📷</div>
+              </div>
+            </div>
+
+            <div class="divider"></div>
+            <p class="sub" style="text-align:center">ทีม L&H จะติดต่อกลับใน 24 ชม. · นัดวันตรวจซ้ำหลังแก้ไข</p>
+          </div>
+          <div style="padding:12px 16px;border-top:1px solid var(--gray-200);background:#fff">
+            <button class="btn green" style="margin:0" data-go="a5">ส่งรายงานให้ L&H</button>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </main>
+</div>
+
+<style>@keyframes spin{to{transform:rotate(360deg)}}</style>
+
+<script>
+  // ===== Screen registry =====
+  const SCREENS = [
+    {id:'home', code:'⌂', label:'Demo Home', group:'Start'},
+    {id:'l1', code:'L1', label:'LINE OA Chat + Rich Menu', group:'Phase 1 · LIFF'},
+    {id:'l2', code:'L2', label:'Phone + OTP Verify', group:'Phase 1 · LIFF'},
+    {id:'l3', code:'L3', label:'Profile Form', group:'Phase 1 · LIFF'},
+    {id:'l4', code:'L4', label:'Registration Complete', group:'Phase 1 · LIFF'},
+    {id:'a1', code:'A1', label:'App Splash', group:'Phase 2 · Mobile App'},
+    {id:'a2', code:'A2', label:'App Login (3 paths)', group:'Phase 2 · Mobile App'},
+    {id:'a3', code:'A3', label:'OTP Verify', group:'Phase 2 · Mobile App'},
+    {id:'a4', code:'A4', label:'Sign up (rare)', group:'Phase 2 · Mobile App'},
+    {id:'a7', code:'A7', label:'Account Linking', group:'Phase 2 · Mobile App'},
+    {id:'d1', code:'D1', label:'Inspection Hub', group:'2 · ตรวจรับห้อง'},
+    {id:'d2', code:'D2', label:'Schedule Picker', group:'2 · ตรวจรับห้อง'},
+    {id:'d3', code:'D3', label:'Booking Confirm', group:'2 · ตรวจรับห้อง'},
+    {id:'d4', code:'D4', label:'Live Checklist', group:'2 · ตรวจรับห้อง'},
+    {id:'d5', code:'D5', label:'Defect Report', group:'2 · ตรวจรับห้อง'},
+    {id:'a5', code:'A5', label:'Multi-home Select', group:'3 · เริ่มใช้แอป'},
+    {id:'a6', code:'A6', label:'Role Switch', group:'3 · เริ่มใช้แอป'},
+    {id:'main', code:'M', label:'Main Dashboard', group:'3 · เริ่มใช้แอป'},
+    {id:'b1', code:'B1', label:'Facility List', group:'B · Community'},
+    {id:'b2', code:'B2', label:'Facility Detail', group:'B · Community'},
+    {id:'b3', code:'B3', label:'Timeslot Picker', group:'B · Community'},
+    {id:'b4', code:'B4', label:'Booking Confirm', group:'B · Community'},
+    {id:'b5', code:'B5', label:'Events List', group:'B · Community'},
+    {id:'b6', code:'B6', label:'Event Detail', group:'B · Community'},
+    {id:'b7', code:'B7', label:'Community Chat', group:'B · Community'},
+    {id:'b8', code:'B8', label:'Chat นิติฯ', group:'B · Community'},
+    {id:'c1', code:'C1', label:'Pre-Register', group:'C · Visitor'},
+    {id:'c2', code:'C2', label:'Visitor QR', group:'C · Visitor'},
+    {id:'c3', code:'C3', label:'E-STAMP', group:'C · Visitor'},
+    {id:'c4', code:'C4', label:'Phone Directory', group:'C · Visitor'},
+    {id:'c5', code:'C5', label:'VMS Approval', group:'C · Visitor'},
+  ];
+
+  let history = ['home'];
+  let cur = 'home';
+
+  // Build sidebar
+  function renderSidebar(){
+    const list = document.getElementById('sideList');
+    let html = '';
+    let lastGroup = null;
+    SCREENS.forEach(s=>{
+      if(s.group !== lastGroup){
+        html += `<div class="side-group"><h4>${s.group}</h4></div>`;
+        lastGroup = s.group;
+      }
+      html += `<div class="side-item${s.id===cur?' active':''}" data-jump="${s.id}">
+        <span class="code">${s.code}</span>
+        <span>${s.label}</span>
+      </div>`;
+    });
+    list.innerHTML = html;
+    list.querySelectorAll('[data-jump]').forEach(el=>{
+      el.addEventListener('click',()=>go(el.dataset.jump, true));
+    });
+  }
+
+  function go(id, push=true){
+    const target = document.querySelector(`[data-screen="${id}"]`);
+    if(!target) return;
+    document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+    target.classList.add('active');
+    if(push && cur !== id) history.push(id);
+    cur = id;
+    // Update active state in sidebar
+    document.querySelectorAll('.side-item').forEach(el=>{
+      el.classList.toggle('active', el.dataset.jump === id);
+    });
+    // Scroll body back to top
+    target.querySelectorAll('.body').forEach(b=>b.scrollTop=0);
+  }
+
+  function back(){
+    if(history.length>1){
+      history.pop();
+      go(history[history.length-1], false);
+    }
+  }
+
+  function goHome(){ go('home'); history = ['home']; }
+
+  function nextScreen(){
+    const idx = SCREENS.findIndex(s=>s.id===cur);
+    if(idx < SCREENS.length-1) go(SCREENS[idx+1].id);
+  }
+  function prevScreen(){
+    const idx = SCREENS.findIndex(s=>s.id===cur);
+    if(idx > 0) go(SCREENS[idx-1].id);
+  }
+
+  function toggleSidebar(){
+    document.getElementById('sidebar').classList.toggle('hidden');
+  }
+
+  // Wire up nav + back
+  document.addEventListener('click', e=>{
+    const go_t = e.target.closest('[data-go]');
+    if(go_t){
+      e.stopPropagation();
+      go(go_t.dataset.go);
+      return;
+    }
+    const back_t = e.target.closest('[data-back]');
+    if(back_t){
+      e.stopPropagation();
+      back();
+    }
+  });
+
+  // Keyboard
+  document.addEventListener('keydown', e=>{
+    if(e.key === 'ArrowRight') nextScreen();
+    else if(e.key === 'ArrowLeft') prevScreen();
+    else if(e.key === 'h' || e.key === 'H') goHome();
+    else if(e.key === 'Backspace' && document.activeElement.tagName !== 'INPUT') back();
+    else if(e.key === 'Escape') toggleSidebar();
+  });
+
+  renderSidebar();
+</script>
+</body>
+</html>
